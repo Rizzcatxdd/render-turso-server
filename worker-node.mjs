@@ -1149,7 +1149,8 @@ async function loaderInfo(env) {
 }
 __name(loaderInfo, "loaderInfo");
 async function loaderLink(env) {
-  let token = await env.LOADER_FILES.get("loader_link");
+  const stored = await env.LOADER_FILES.get("loader_link");
+  let token = typeof stored === "string" ? stored : stored ? new TextDecoder().decode(stored) : "";
   if (!/^[0-9a-f]{32}$/.test(token || "")) {
     token = toHex(crypto.getRandomValues(new Uint8Array(16)));
     await env.LOADER_FILES.put("link_" + token, "1", { metadata: { createdAt: (/* @__PURE__ */ new Date()).toISOString(), expiresAt: null } });
