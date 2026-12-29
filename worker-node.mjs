@@ -206,6 +206,7 @@ async function apiAdmins(req, env, url, logOk) {
     const c = await newCredentials(body.password);
     const r = await env.DB.prepare("INSERT INTO license_admins (id, salt, hash, created_at, role) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING").bind(newId, c.salt, c.hash, (/* @__PURE__ */ new Date()).toISOString(), body.role).run();
     if (!r.meta.changes) return json({ error: "\u3053\u306E\u30E6\u30FC\u30B6\u30FCID\u306F\u3059\u3067\u306B\u4F7F\u308F\u308C\u3066\u3044\u307E\u3059" }, 409);
+    await env.DB.prepare("DELETE FROM license_admin_discord WHERE admin_id = ?").bind(newId).run().catch(() => {});
     return logOk(json({ id: newId }), { type: "admin_add", detail: newId });
   }
   if (action === "/device" && req.method === "DELETE") {
@@ -230,7 +231,8 @@ async function apiAdmins(req, env, url, logOk) {
     return logOk(json({ id }), { type: "admin_password", detail: id });
   }
   if (id && !action && req.method === "DELETE") {
-    const [r] = await env.DB.batch([env.DB.prepare("DELETE FROM license_admins WHERE id = ?").bind(id), env.DB.prepare("DELETE FROM license_admin_devices WHERE admin_id = ? AND admin_id <> ?").bind(id, OWNER_ID), env.DB.prepare("DELETE FROM license_admin_discord WHERE admin_id = ? AND admin_id <> ?").bind(id, OWNER_ID)]);
+    const [r] = await env.DB.batch([env.DB.prepare("DELETE FROM license_admins WHERE id = ?").bind(id), env.DB.prepare("DELETE FROM license_admin_devices WHERE admin_id = ? AND admin_id <> ?").bind(id, OWNER_ID)]);
+    // Keep license_admin_discord so past admin_add/admin_delete logs can still resolve the target's Discord icon.
     if (!r.meta.changes) return json({ error: "\u7BA1\u7406\u8005\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093" }, 404);
     return logOk(json({ id }), { type: "admin_delete", detail: id });
   }
@@ -633,14 +635,24 @@ async function apiLogs(env, url) {
   const mem = memLogs.filter((l) => (!type || l.type === type) && (!q || [l.key, l.user, l.ip, l.detail].some((v) => String(v || "").includes(q))) && (!before || l.id < before)).slice().reverse();
   const combined = [...mem, ...results].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime() || (b.id || 0) - (a.id || 0));
   const maps = await identityMaps(env, combined.map((r) => r.key));
+  const ADMIN_TARGET_TYPES = /* @__PURE__ */ new Set(["admin_add", "admin_delete", "admin_password", "admin_role", "device_reset"]);
   const logs = combined.slice(0, 100).map((l) => {
     const actorInfo = resolveIdentity(l.user, l.key, maps);
     const actorIsAdmin = !!(l.user && maps.adminMap[l.user]);
     const used = l.key ? maps.licMap[l.key]?.usedBy : null;
     const targetInfo = used && used.id ? { name: used.username, username: used.username, discordId: used.id } : null;
-    const userInfo = targetInfo || actorInfo;
+    let adminTargetInfo = null;
+    let targetName = null;
+    if (!l.key && ADMIN_TARGET_TYPES.has(l.type) && l.detail) {
+      targetName = String(l.detail).split(/\s+/)[0] || null;
+      if (targetName) {
+        const am = maps.adminMap[targetName];
+        adminTargetInfo = am ? { name: am.username || targetName, username: am.username || targetName, discordId: am.discordId } : { name: targetName, username: targetName, discordId: /^\d{15,21}$/.test(targetName) ? targetName : null };
+      }
+    }
+    const userInfo = adminTargetInfo || targetInfo || actorInfo;
     const issuer = actorIsAdmin ? actorInfo : resolveIssuer(l.key, maps);
-    return { ...l, userInfo, issuer };
+    return { ...l, userInfo, issuer, targetName };
   });
   return json({ logs, more: combined.length > 100 });
 }
@@ -1372,7 +1384,8 @@ var index_default = {
         }
         await env.DB.prepare("UPDATE license_admins SET last_login = ? WHERE id = ?").bind((/* @__PURE__ */ new Date()).toISOString(), session.id).run();
         log(...device.added ? [{ type: "device_add" }] : [], { type: "login" });
-        const res = json({ success: true, token: await signData(env, "admin", { ...session, exp: Date.now() + SESSION_MS }) });
+        const linkedDiscord = await env.DB.prepare("SELECT 1 AS x FROM license_admin_discord WHERE admin_id = ?").bind(session.id).first();
+        const res = json({ success: true, token: await signData(env, "admin", { ...session, exp: Date.now() + SESSION_MS }), discordLinked: !!linkedDiscord });
         res.headers.append("set-cookie", "ds_device=" + device.secret + "; Path=/; Max-Age=34560000; HttpOnly; Secure; SameSite=Strict");
         return res;
       }
