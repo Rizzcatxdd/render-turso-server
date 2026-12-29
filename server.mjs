@@ -90,7 +90,9 @@ class KVNamespace {
     const type = opts && opts.type;
     if (type === "json") { try { return JSON.parse(toBuffer(row.value).toString("utf8")); } catch { return null; } }
     if (type === "arrayBuffer") { const b = toBuffer(row.value); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); }
-    return toBuffer(row.value);
+    // KV default type is "text": callers expect a string (e.g. loaderLink token), not a Buffer.
+    if (type === "stream") return toBuffer(row.value);
+    return toBuffer(row.value).toString("utf8");
   }
   async put(key, value, opts = {}) {
     const buf = toBytes(value);
