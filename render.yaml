@@ -1,8 +1,9 @@
-services:
+﻿services:
   - type: web
     name: darkside-license
     runtime: node
     plan: free
+    autoDeploy: true
     region: singapore
     buildCommand: npm install
     startCommand: node server.mjs
@@ -28,3 +29,4 @@ services:
         sync: false
       - key: SUSPECT_DEVICES
         value: "2"
+
