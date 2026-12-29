@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DARKSIDE 管理パネル</title>
+<link rel="icon" type="image/png" href="/logo.png">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--text:#f4f4f6;--text-dim:#a9a9b2;--text-muted:#85858f;--white:#fff;--line:rgba(255,255,255,.1);--line-strong:rgba(255,255,255,.22);--surface:rgba(255,255,255,.035);--border:var(--line);--red:#ff8a8a;--green:#8fe3b5;--yellow:#f0cf82}
+html,body{height:100%}
+html{color-scheme:dark}
+body{font-family:'Inter','Noto Sans JP',sans-serif;background:#050506;color:var(--text);overflow:hidden;font-size:13px}
+body::before{content:'';position:fixed;inset:0;z-index:-1;background:
+ radial-gradient(420px 300px at 58% 62%,rgba(255,255,255,.13),transparent 70%),
+ radial-gradient(520px 380px at 96% 12%,rgba(255,255,255,.09),transparent 70%),
+ radial-gradient(460px 420px at 4% 4%,rgba(255,255,255,.1),transparent 70%),
+ radial-gradient(520px 360px at 24% 100%,rgba(255,255,255,.07),transparent 70%),
+ linear-gradient(160deg,#0c0c0f,#040405 60%,#0a0a0c);transform-origin:center;will-change:transform;animation:ds-drift 30s ease-in-out infinite}
+body::after{content:'';position:fixed;inset:-25%;z-index:-1;pointer-events:none;opacity:.55;will-change:transform;
+ background:
+  radial-gradient(38% 46% at 28% 32%,rgba(130,140,255,.12),transparent 70%),
+  radial-gradient(42% 44% at 72% 58%,rgba(188,128,255,.10),transparent 70%),
+  radial-gradient(40% 40% at 52% 88%,rgba(120,205,255,.09),transparent 70%);
+ filter:blur(34px);animation:ds-aurora 42s linear infinite}
+@keyframes ds-drift{0%,100%{transform:translate3d(0,0,0) scale(1.06)}50%{transform:translate3d(-2.2%,-1.6%,0) scale(1.14)}}
+@keyframes ds-aurora{0%{transform:translate3d(-7%,-5%,0) rotate(0deg)}50%{transform:translate3d(7%,5%,0) rotate(180deg)}100%{transform:translate3d(-7%,-5%,0) rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){body::before,body::after{animation:none!important}}
+
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.22);border-radius:4px}
+::-webkit-scrollbar-track{background:transparent}
+:focus-visible{outline:2px solid rgba(255,255,255,.7);outline-offset:2px}
+
+.glass{background:linear-gradient(160deg,rgba(255,255,255,.13),rgba(255,255,255,.035) 45%,rgba(255,255,255,.055));border:1px solid var(--line-strong);border-radius:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 18px 40px rgba(0,0,0,.4);backdrop-filter:blur(18px)}
+
+button{font:600 13px 'Inter','Noto Sans JP',sans-serif;min-height:38px;padding:8px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.04));box-shadow:inset 0 1px 0 rgba(255,255,255,.07);color:var(--text);cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s}
+button:hover{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.32)}
+button:disabled{opacity:.35;cursor:default}
+button.primary{background:linear-gradient(180deg,rgba(255,255,255,.27),rgba(255,255,255,.13));border-color:rgba(255,255,255,.34);color:#fff}
+button.primary:hover{background:rgba(255,255,255,.34);border-color:rgba(255,255,255,.5)}
+button.danger{color:var(--red);border-color:rgba(255,138,138,.22);background:rgba(255,138,138,.07)}
+button.danger:hover{background:rgba(255,138,138,.16);border-color:rgba(255,138,138,.4)}
+button.success{color:var(--green);border-color:rgba(143,227,181,.22);background:rgba(143,227,181,.07)}
+button.success:hover{background:rgba(143,227,181,.16);border-color:rgba(143,227,181,.4)}
+input,select{font:400 13px 'Inter','Noto Sans JP',sans-serif;min-height:38px;padding:8px 13px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background-color:rgba(255,255,255,.045);color:var(--text);min-width:0}
+input:focus-visible,select:focus-visible{outline:none;border-color:rgba(255,255,255,.5);box-shadow:0 0 0 3px rgba(255,255,255,.1)}
+select{appearance:none;cursor:pointer;padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9a9b2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center;background-size:14px}
+.file-pick{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:38px;padding:8px 13px;border-radius:10px;border:1px dashed rgba(255,255,255,.2);background:rgba(255,255,255,.03);color:var(--text-dim);cursor:pointer;transition:background .15s,border-color .15s}
+.file-pick:hover{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.36)}
+.file-pick:focus-within{border-color:rgba(255,255,255,.5);box-shadow:0 0 0 3px rgba(255,255,255,.1)}
+.file-pick input{position:absolute;width:1px;height:1px;min-height:0;opacity:0;padding:0}
+.file-pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-pick.has-file{border-style:solid;color:var(--text)}
+input::placeholder{color:var(--text-muted)}
+select option{background:#17171a}
+
+#loginPage{display:flex;align-items:center;justify-content:center;height:100vh;padding:20px}
+.login-box{width:400px;max-width:100%;padding:36px;text-align:center}
+.login-box img{width:270px;max-width:100%;display:block;margin:0 auto 20px;filter:drop-shadow(0 0 18px rgba(255,255,255,.2))}
+.login-box h1{font-size:20px;font-weight:700;margin-bottom:22px}
+.login-box input{width:100%;padding:12px 14px;text-align:center}
+.login-box button{width:100%;padding:12px;margin-top:12px}
+.login-error{color:var(--red);font-size:12px;margin-top:12px;min-height:18px}
+
+#app{display:none;height:100vh}
+.layout{display:flex;gap:20px;height:100vh;padding:18px 12px}
+.sidebar{width:238px;flex:none;display:flex;flex-direction:column;overflow:hidden}
+.sidebar-logo{padding:18px 18px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 14px;padding-inline:4px;border-bottom:1px solid var(--line-strong)}
+.sidebar-logo img{width:122px;display:block;filter:drop-shadow(0 0 8px rgba(255,255,255,.25))}
+.tag{font-size:10px;font-weight:700;padding:4px 8px;border-radius:6px;border:1px solid var(--line-strong);background:rgba(255,255,255,.1);color:var(--text-dim)}
+.sidebar-scroll{flex:1;overflow-y:auto;padding:4px 14px 12px}
+.sidebar-section{padding:14px 12px 7px;font-size:11px;font-weight:700;color:var(--text-muted)}
+.nav-item{position:relative;display:flex;width:100%;align-items:center;gap:12px;padding:9px 13px;font-weight:500;color:#d6d6dc;background:none;border-color:transparent;text-align:left}
+.nav-item:not(.active){box-shadow:none}
+.nav-item:hover{background:rgba(255,255,255,.07);border-color:transparent}
+.nav-item.active{background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.12));border-color:rgba(255,255,255,.32);color:#fff;font-weight:700}
+.nav-item.active::before{content:'';position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:#fff}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sidebar-bottom{margin:0 14px;padding:13px 6px 15px;border-top:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.user-avatar{width:40px;height:40px;border-radius:10px;border:1px solid var(--line-strong);background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;padding:4px}
+.user-avatar img{width:100%}
+.user-info{flex:1;min-width:0}.user-name{font-weight:700}.user-role{font-size:11px;color:var(--text-muted);margin-top:2px}
+.logout-icon{padding:8px;display:flex}
+
+.main{flex:1;min-width:0;height:100%}
+.page-view{display:none;height:100%;flex-direction:column}.page-view.active{display:flex}
+@keyframes page-in-fwd{from{opacity:0;transform:translate3d(26px,10px,0) scale(.992);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+@keyframes page-in-back{from{opacity:0;transform:translate3d(-26px,10px,0) scale(.992);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+@keyframes page-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.page-view.anim-fwd{animation:page-in-fwd .36s cubic-bezier(.22,1,.36,1) both}
+.page-view.anim-back{animation:page-in-back .36s cubic-bezier(.22,1,.36,1) both}
+.page-view.anim-fwd>.page-header,.page-view.anim-back>.page-header{animation:page-rise .4s cubic-bezier(.22,1,.36,1) both}
+.page-view.anim-fwd>.page-content,.page-view.anim-back>.page-content{animation:page-rise .42s cubic-bezier(.22,1,.36,1) .05s both}
+.page-view.anim-fwd .page-content>:nth-child(1),.page-view.anim-back .page-content>:nth-child(1){animation:page-rise .4s cubic-bezier(.22,1,.36,1) .08s both}
+.page-view.anim-fwd .page-content>:nth-child(2),.page-view.anim-back .page-content>:nth-child(2){animation:page-rise .4s cubic-bezier(.22,1,.36,1) .13s both}
+.page-view.anim-fwd .page-content>:nth-child(3),.page-view.anim-back .page-content>:nth-child(3){animation:page-rise .4s cubic-bezier(.22,1,.36,1) .18s both}
+.page-view.anim-fwd .page-content>:nth-child(4),.page-view.anim-back .page-content>:nth-child(4){animation:page-rise .4s cubic-bezier(.22,1,.36,1) .23s both}
+.page-view.anim-fwd .page-content>:nth-child(n+5),.page-view.anim-back .page-content>:nth-child(n+5){animation:page-rise .4s cubic-bezier(.22,1,.36,1) .28s both}
+@keyframes nav-bar{from{transform:scaleY(0);opacity:0}to{transform:scaleY(1);opacity:1}}
+@keyframes nav-icon{from{transform:scale(.7) rotate(-8deg);opacity:.4}to{transform:none;opacity:1}}
+.nav-item.active::before{animation:nav-bar .3s cubic-bezier(.22,1,.36,1) both;transform-origin:center}
+.nav-item.active svg{animation:nav-icon .36s cubic-bezier(.34,1.56,.64,1) both}
+.nav-item:active{transform:scale(.98)}
+@media(prefers-reduced-motion:reduce){.page-view.anim-fwd,.page-view.anim-back,.page-view.anim-fwd *,.page-view.anim-back *,.nav-item.active::before,.nav-item.active svg{animation:none!important}}
+.page-header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:4px 4px 20px}
+.breadcrumb{font-size:11px;font-weight:700;color:var(--text-dim);margin-bottom:4px}
+.page-header h1{font-size:25px;font-weight:800;line-height:1.25}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.page-content{flex:1;min-height:0;overflow-y:auto;padding-right:10px}
+
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:15px}
+.stats-grid.four{grid-template-columns:repeat(4,1fr)}
+.stat-card{position:relative;overflow:hidden;padding:15px 16px;border-radius:16px;border:1px solid var(--line-strong);background:linear-gradient(165deg,rgba(255,255,255,.12),rgba(255,255,255,.025) 50%,rgba(255,255,255,.07));box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
+.stat-card::after{content:'';position:absolute;right:-6px;top:-18px;width:76px;height:76px;background:rgba(255,255,255,.2);filter:blur(16px);border-radius:20px;pointer-events:none}
+.stat-label{font-size:12px;font-weight:700;color:var(--text-dim)}
+.stat-num{font-size:30px;font-weight:800;line-height:1.2;margin-top:7px;font-variant-numeric:tabular-nums}
+.stat-sub{font-size:12px;color:var(--text-dim);margin-top:5px}
+
+.activity-card{padding:18px}
+.activity-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.activity-header h3{font-size:15px;font-weight:700}
+.activity-header .sub{font-size:12px;color:var(--text-dim);margin-top:3px}
+.activity-item{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(10,10,12,.35);margin-bottom:7px}
+.activity-item:last-child{margin-bottom:0}
+.activity-title{font-weight:700}
+.activity-desc{font-size:12px;color:var(--text-dim);margin-top:3px;overflow-wrap:anywhere}
+.activity-time{font-size:12px;color:var(--text-muted);white-space:nowrap}
+
+.toolbar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:12px 14px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{font-size:11px;font-weight:700;color:var(--text-dim)}
+tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:rgba(255,255,255,.045)}
+.badge{display:inline-block;padding:3px 9px;border-radius:6px;font-size:11px;font-weight:700;border:1px solid currentColor}
+.badge.active{color:var(--green)}.badge.expired{color:var(--yellow)}.badge.revoked{color:var(--red)}
+.key-cell{font-family:Consolas,monospace;cursor:pointer}
+.viol{color:var(--red)}
+.duser{display:inline-flex;align-items:center;gap:10px;color:inherit;text-decoration:none;max-width:100%}
+.duser img{width:32px;height:32px;border-radius:50%;flex:none;background:rgba(255,255,255,.08)}
+.duser b{display:block;font-weight:600}.duser small{display:block;font-size:11px;color:var(--text-dim);margin-top:2px}
+a.duser:hover b{text-decoration:underline}
+.link-discord{min-height:0;margin-top:5px;padding:4px 8px;font-size:11px;border-radius:7px}
+#meDiscord{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--text-dim);margin-top:2px}
+.pagination{display:flex;gap:12px;align-items:center;justify-content:center;margin:16px 0;color:var(--text-dim)}
+
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(8px);z-index:100;align-items:center;justify-content:center;padding:16px}
+.modal-overlay.show{display:flex}
+.modal{width:540px;max-width:100%;max-height:90vh;overflow-y:auto;padding:24px;background-color:#141417}
+.modal h2{font-size:17px;margin-bottom:16px}
+.modal .field{margin-bottom:14px}
+.modal label{display:block;font-size:12px;color:var(--text-dim);margin-bottom:6px;font-weight:600}
+.modal input,.modal select{width:100%}
+.modal .btns{display:flex;gap:8px;justify-content:flex-end;margin-top:20px}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.detail-grid .item{padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.dlabel{font-size:11px;color:var(--text-dim);font-weight:600}
+.dvalue{margin-top:4px;overflow-wrap:anywhere}
+.toast{display:none;position:fixed;top:20px;right:20px;z-index:200;padding:12px 18px;border-radius:10px;background:#1b1b1f;border:1px solid rgba(143,227,181,.5);color:var(--green);font-weight:600}
+.toast.error{border-color:rgba(255,138,138,.5);color:var(--red)}
+.toast.show{display:block}
+
+@media(max-width:1100px){.stats-grid.four{grid-template-columns:1fr 1fr}}
+@media(max-width:720px){
+ body{overflow:auto}#app,.layout,.main{height:auto}
+ .layout{flex-direction:column;padding:12px}
+ .sidebar{width:100%}.sidebar-scroll{display:flex;overflow-x:auto;padding:10px}.sidebar-section{display:none}.nav-item{width:auto}
+ .page-content{overflow:visible;padding-right:0}
+}
+.eye{min-height:0;padding:4px 6px;margin-left:8px;border-radius:7px;vertical-align:middle;line-height:0}
+.eye svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.eye .slash{display:none}.eye[aria-pressed=true] .slash{display:inline}
+.sec{cursor:pointer;border-radius:4px}.sec:hover{text-decoration:underline}.sec:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.live-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--border)}
+.live-item:last-child{border-bottom:none}
+.live-main{min-width:0}
+.live-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
+.live-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;letter-spacing:.05em;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.live-badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.live-badge.on{color:#8fe3b5;background:rgba(143,227,181,.12)}
+.live-badge.on::before{box-shadow:0 0 0 0 rgba(143,227,181,.6);animation:live-pulse 1.9s ease-out infinite}
+.live-badge.off{color:#e38f8f;background:rgba(227,143,143,.1)}
+@media(prefers-reduced-motion:reduce){.live-badge.on::before{animation:none}}
+.live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-left:7px;vertical-align:middle;box-shadow:0 0 0 0 rgba(143,227,181,.55);animation:live-pulse 1.9s ease-out infinite}
+@keyframes live-pulse{0%{box-shadow:0 0 0 0 rgba(143,227,181,.5)}70%{box-shadow:0 0 0 7px rgba(143,227,181,0)}100%{box-shadow:0 0 0 0 rgba(143,227,181,0)}}
+@media(prefers-reduced-motion:reduce){.live-dot{animation:none}}
+.nav-badge{margin-left:auto;min-width:20px;padding:2px 6px;border-radius:10px;background:var(--red);color:#1a0808;font-size:11px;font-weight:700;text-align:center}
+.nav-badge[hidden]{display:none}
+.watch{display:inline-block;margin-left:6px;padding:4px 8px;border:1px solid rgba(255,138,138,.5);border-radius:7px;color:var(--red);font-size:11px;font-weight:700}
+.reason{width:220px;white-space:pre-wrap;overflow-wrap:anywhere}
+.note-line{font-family:inherit;font-size:11px;color:var(--text-dim);margin-top:4px;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.modal textarea{width:100%;min-height:76px;resize:vertical;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:inherit;font:inherit}
+.note-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.note-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+body:not([data-role=full]) .need-full,body:not([data-role=full]):not([data-role=editor]) .need-edit{display:none!important}
+</style>
+</head>
+<body>
+<div id="loginPage">
+  <div class="login-box glass">
+    <img src="/logo.png" alt="DARKSIDE">
+    <h1>管理者ログイン</h1>
+    <input id="loginId" type="text" aria-label="ユーザーID" placeholder="ユーザーID" autocomplete="username" autocapitalize="none" spellcheck="false" style="margin-bottom:10px" onkeydown="if(event.key==='Enter')document.getElementById('loginPass').focus()">
+    <input id="loginPass" type="password" autocomplete="current-password" aria-label="パスワード" placeholder="パスワード" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="primary" onclick="doLogin()">ログイン</button>
+    <div class="login-error" id="loginError" role="alert"></div>
+  </div>
+</div>
+<div id="app">
+<div class="layout">
+<aside class="sidebar glass">
+  <div class="sidebar-logo"><img src="/logo.png" alt="DARKSIDE"><span class="tag">管理者</span></div>
+  <nav class="sidebar-scroll">
+    <div class="sidebar-section">概要</div>
+    <button class="nav-item active" data-page="dashboard" onclick="switchPage('dashboard')"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>ダッシュボード</button>
+    <button class="nav-item" data-page="live" onclick="switchPage('live')"><svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-7 4 14 2.5-7H21"/></svg>ライブセッション</button>
+    <div class="sidebar-section">アクセス</div>
+    <button class="nav-item" data-page="licenses" onclick="switchPage('licenses')"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg>ライセンス</button>
+    <button class="nav-item" data-page="resets" onclick="switchPage('resets')"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0114-5.300L20 9M20 4v5h-5M20 12a8 8 0 01-14 5.300L4 15M4 20v-5h5"/></svg>HWID申請<span class="nav-badge" id="resetBadge" hidden></span></button>
+    <div class="sidebar-section">配信</div>
+    <button class="nav-item" data-page="loader" onclick="switchPage('loader')"><svg viewBox="0 0 24 24"><path d="M12 2.5l8.5 4.7v9.6L12 21.5l-8.5-4.7V7.2zM3.5 7.2L12 12l8.5-4.8M12 12v9.5"/></svg>ローダー</button>
+    <div class="sidebar-section">ログ</div>
+    <button class="nav-item" data-page="logs" onclick="switchPage('logs')"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>通常ログ</button>
+    <button class="nav-item" data-page="violations" onclick="switchPage('violations')"><svg viewBox="0 0 24 24"><path d="M12 2.5l8 3v6c0 5-3.4 8.500-8 10-4.600-1.500-8-5-8-10v-6zM12 8v4.500M12 16v.01"/></svg>違反ログ<span class="nav-badge" id="alertBadge" hidden></span></button>
+    <div id="ownerNav" hidden>
+    <div class="sidebar-section">設定</div>
+    <button class="nav-item" data-page="admins" onclick="switchPage('admins')"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c.5-4 3-6 6.500-6s6 2 6.500 6M16 5a3.500 3.500 0 010 6.500M18.500 14.500c1.800.8 2.800 2.600 3 5.500"/></svg>管理者</button>
+    </div>
+  </nav>
+  <div class="sidebar-bottom">
+    <div class="user-avatar"><img id="meAvatar" src="/logo.png" alt="" style="border-radius:7px"></div>
+    <div class="user-info"><div class="user-name" id="meName"></div><div class="user-role" id="meRole"></div><div id="meDiscord"></div><button class="link-discord" id="meLink" onclick="linkDiscord()" hidden>Discord連携</button></div>
+    <button class="logout-icon" onclick="doLogout()" title="ログアウト" aria-label="ログアウト"><svg viewBox="0 0 24 24"><path d="M10 4H5v16h5M9 12h12M17 8l4 4-4 4"/></svg></button>
+  </div>
+</aside>
+<main class="main">
+
+<div class="page-view active" id="page-dashboard">
+<div class="page-header">
+  <div><div class="breadcrumb">概要</div><h1>ダッシュボード</h1></div>
+  <div class="actions"><button class="secrets-toggle" aria-pressed="false" onclick="toggleKeys()">キー・IPを表示</button><button onclick="loadDashboard()">更新</button></div>
+</div>
+<div class="page-content">
+  <div class="stats-grid" id="dashStats"></div>
+  <div class="activity-card glass">
+    <div class="activity-header">
+      <div><h3>最近のアクティビティ</h3><div class="sub">操作・認証・違反の履歴</div></div>
+      <button onclick="switchPage('logs')">すべて表示</button>
+    </div>
+    <div id="activityList"></div>
+  </div>
+</div>
+</div>
+
+<div class="page-view" id="page-live">
+<div class="page-header">
+  <div><div class="breadcrumb">概要</div><h1>ライブセッション<span class="live-dot" title="自動更新中"></span></h1></div>
+  <div class="actions"><button class="secrets-toggle" aria-pressed="false" onclick="toggleKeys()">キー・IPを表示</button><button onclick="loadLive()">更新</button></div>
+</div>
+<div class="page-content">
+  <div class="activity-card glass">
+    <div class="activity-header"><div><h3>アクティブなセッション</h3><div class="sub" id="liveSub2">直近5分の起動・認証・ダウンロードをしている人</div></div></div>
+    <div id="liveList"></div>
+  </div>
+</div>
+</div>
+
+<div class="page-view" id="page-licenses">
+<div class="page-header">
+  <div><div class="breadcrumb">アクセス</div><h1>ライセンス</h1></div>
+  <div class="actions">
+    <button class="primary need-edit" onclick="openKeygen()">キー発行</button>
+    <button class="secrets-toggle" aria-pressed="false" onclick="toggleKeys()">キー・IPを表示</button>
+    <button class="need-full" onclick="exportCsv()">CSV出力</button>
+    <button onclick="loadLicenses()">更新</button>
+  </div>
+</div>
+<div class="page-content">
+  <div class="stats-grid four" id="licStats"></div>
+  <div class="toolbar">
+    <input id="search" aria-label="キーを検索" placeholder="キー・ユーザー名・Discord ID・メモで検索..." style="flex:1;min-width:180px" oninput="debounceLoad()">
+    <select id="filterStatus" aria-label="ステータス" onchange="loadLicenses()">
+      <option value="">全ステータス</option>
+      <option value="active">有効</option>
+      <option value="expired">期限切れ</option>
+      <option value="revoked">停止中</option>
+    </select>
+    <button class="need-full" onclick="openExtendAll()">一括延長</button>
+  </div>
+  <div class="table-wrap glass"><table>
+    <thead><tr><th>キー</th><th>ステータス</th><th>有効期限</th><th>HWID</th><th>ユーザー</th><th>違反</th><th>作成日</th><th></th></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table></div>
+  <div class="pagination" id="pagination"></div>
+</div>
+</div>
+
+<div class="page-view" id="page-resets">
+<div class="page-header">
+  <div><div class="breadcrumb">アクセス</div><h1>HWID申請</h1></div>
+  <div class="actions"><button class="primary" onclick="copyResetUrl()">申請ページのURLをコピー</button><button class="secrets-toggle" aria-pressed="false" onclick="toggleKeys()">キー・IPを表示</button><button onclick="loadResets()">更新</button></div>
+</div>
+<div class="page-content">
+  <div class="table-wrap glass"><table>
+    <thead><tr><th>申請日時</th><th>キー</th><th>ユーザー</th><th>理由</th><th>過去のリセット</th><th>状態</th><th></th></tr></thead>
+    <tbody id="resetBody"></tbody>
+  </table></div>
+</div>
+</div>
+
+<div class="page-view" id="page-loader">
+<div class="page-header">
+  <div><div class="breadcrumb">配信</div><h1>ローダー</h1></div>
+  <div class="actions"><button onclick="loadLoader()">更新</button></div>
+</div>
+<div class="page-content">
+  <div class="activity-card glass" style="margin-bottom:15px">
+    <div class="activity-header"><div><h3>ローダーファイル</h3><div class="sub need-full">アップロードすると現在のファイルと置き換わります（.exe / .zip、25MBまで）</div></div></div>
+    <div id="loaderFile"></div>
+    <div class="toolbar need-full" style="margin:14px 0 0">
+      <label class="file-pick" id="loaderPick"><input id="loaderInput" type="file" accept=".exe,.zip" onchange="showPicked()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg><span id="loaderPicked">ファイルを選択</span></label>
+      <button class="primary" id="loaderUpload" onclick="uploadLoader()">アップロード</button>
+    </div>
+  </div>
+  <div class="activity-card glass">
+    <div class="activity-header" style="flex-wrap:wrap">
+      <div><h3>ダウンロードリンク</h3><div class="sub">このリンクは固定です。配布先に渡しておけば、ローダーを更新しても同じリンクから新しいファイルが配信されます。ダウンロードには有効なライセンスキーの入力が必要です</div></div>
+    </div>
+    <div id="linkList"></div>
+  </div>
+</div>
+</div>
+
+<div class="page-view" id="page-logs">
+<div class="page-header">
+  <div><div class="breadcrumb">ログ</div><h1>通常ログ</h1></div>
+  <div class="actions"><button class="secrets-toggle" aria-pressed="false" onclick="toggleKeys()">キー・IPを表示</button><button onclick="loadLogs()">更新</button></div>
+</div>
+<div class="page-content">
+  <div class="toolbar">
+    <input id="logSearch" aria-label="ログを検索" placeholder="キー・ユーザー・IPで検索..." style="flex:1;min-width:180px" oninput="clearTimeout(logTimer);logTimer=setTimeout(loadLogs,300)">
+    <select id="logType" aria-label="種類" onchange="loadLogs()"><option value="">すべての種類</option></select>
+  </div>
+  <div class="table-wrap glass"><table>
+    <thead><tr><th>日時</th><th>種類</th><th>キー</th><th>ユーザー</th><th>管理者</th><th>IP</th><th>詳細</th></tr></thead>
+    <tbody id="logBody"></tbody>
+  </table></div>
+  <div class="pagination"><button id="logMore" onclick="loadLogs(true)" hidden>さらに表示</button></div>
+</div>
+</div>
+
+<div class="page-view" id="page-admins">
+<div class="page-header">
+  <div><div class="breadcrumb">設定</div><h1>管理者</h1></div>
+  <div class="actions"><button class="primary" onclick="openAdminForm()">管理者を追加</button><button class="secrets-toggle" aria-pressed="false" onclick="toggleKeys()">キー・IPを表示</button><button onclick="loadAdmins()">更新</button></div>
+</div>
+<div class="page-content">
+  <div class="table-wrap glass"><table>
+    <thead><tr><th>ユーザーID</th><th>権限</th><th>Discord</th><th>登録端末</th><th>最終ログイン</th><th></th></tr></thead>
+    <tbody id="adminBody"></tbody>
+  </table></div>
+</div>
+</div>
+
+<div class="page-view" id="page-violations">
+<div class="page-header">
+  <div><div class="breadcrumb">ログ</div><h1>違反ログ</h1></div>
+  <div class="actions"><button class="need-full" onclick="openSettings()">検知の設定</button><button class="secrets-toggle" aria-pressed="false" onclick="toggleKeys()">キー・IPを表示</button><button onclick="loadViolations()">更新</button></div>
+</div>
+<div class="page-content">
+  <div class="activity-card glass" style="margin-bottom:15px">
+    <div class="activity-header"><div><h3>要注意のキー</h3><div class="sub" id="watchInfo"></div></div></div>
+    <div id="alertList"></div>
+  </div>
+  <div class="table-wrap glass"><table>
+    <thead><tr><th>キー</th><th>日時</th><th>ユーザー</th><th>管理者</th><th>HWID</th><th>IP</th></tr></thead>
+    <tbody id="vlBody"></tbody>
+  </table></div>
+</div>
+</div>
+
+</main>
+</div>
+</div>
+<div class="modal-overlay" id="modal"><div class="modal glass" id="modalContent"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+let currentPage=0,totalPages=1,authToken='';
+const BASE=location.origin;
+const SL={active:"有効",expired:"期限切れ",revoked:"停止中"};
+
+function switchPage(name){
+  const pages=[...document.querySelectorAll('.page-view')];
+  const prevIdx=pages.findIndex(p=>p.classList.contains('active'));
+  const nextIdx=pages.findIndex(p=>p.id==='page-'+name);
+  const dir=prevIdx<0||nextIdx>=prevIdx?'fwd':'back';
+  pages.forEach(p=>p.classList.remove('active','anim-fwd','anim-back'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const target=document.getElementById('page-'+name);
+  void target.offsetWidth;
+  target.classList.add('active','anim-'+(dir==='fwd'?'fwd':'back'));
+  document.querySelector('.nav-item[data-page="'+name+'"]').classList.add('active');
+  if(name!=='live')stopLiveTimer();
+  if(name==='dashboard')loadDashboard();
+  if(name==='live'){loadLive();startLiveTimer();}
+  if(name==='licenses')loadLicenses();
+  if(name==='violations')loadViolations();
+  if(name==='loader')loadLoader();
+  if(name==='resets')loadResets();
+  if(name==='logs')loadLogs();
+  if(name==='admins')loadAdmins();
+}
+
+function checkSession(){
+  authToken=localStorage.getItem('ds_token')||'';
+  if(authToken){document.getElementById('loginPage').style.display='none';document.getElementById('app').style.display='block';loadMe();loadDashboard();}
+}
+
+async function doLogin(){
+  const id=document.getElementById('loginId').value.trim(),p=document.getElementById('loginPass').value;
+  if(!id||!p){document.getElementById('loginError').textContent='ユーザーIDとパスワードを入力してください';return;}
+  try{
+    const r=await fetch(BASE+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,password:p})});
+    const d=await r.json();
+    if(d.success){authToken=d.token;localStorage.setItem('ds_token',authToken);document.getElementById('loginPage').style.display='none';document.getElementById('app').style.display='block';loadMe();loadDashboard();}
+    else{document.getElementById('loginError').textContent=d.error||'認証失敗';}
+  }catch{document.getElementById('loginError').textContent='接続エラー';}
+}
+
+function doLogout(){authToken='';localStorage.removeItem('ds_token');location.reload();}
+
+async function api(path,opts={}){
+  const r=await fetch(BASE+path,{...opts,headers:{'Content-Type':'application/json','Authorization':'Bearer '+authToken,...opts.headers}});
+  if(r.status===401){doLogout();}
+  if(r.status===403)loadMe();
+  return r;
+}
+
+function toast(msg,err){const t=document.getElementById('toast');t.textContent=msg;t.className='toast show'+(err?' error':'');setTimeout(()=>t.className='toast',3200);}
+function esc(v){return String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');}
+function fmtDate(d){return d?new Date(d).toLocaleDateString('ja-JP'):'-';}
+function fmtDateTime(d){return d?new Date(d).toLocaleString('ja-JP'):'-';}
+function timeAgo(d){if(!d)return'';const s=Math.floor((Date.now()-new Date(d).getTime())/1000);if(s<60)return s+'秒前';if(s<3600)return Math.floor(s/60)+'分前';if(s<86400)return Math.floor(s/3600)+'時間前';return Math.floor(s/86400)+'日前';}
+function closeModal(){document.getElementById('modal').className='modal-overlay';}
+document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();});
+
+let liveTimer=null;
+const LIVE_ACT={auth:'ローダー認証',hwid_lock:'HWID登録',download:'ダウンロード',bound:'HWID登録済み',heartbeat:'起動中'};
+async function loadLive(){
+  const r=await api('/admin/api/live');
+  if(!r.ok)return;
+  const d=await r.json();
+  const online=d.sessions.filter(s=>s.online).length;
+  const sub='LIVE '+online+'人 / 登録プレイヤー '+d.sessions.length+'人（直近'+(d.onlineSec||4)+'秒のハートビートで「LIVE」）';
+  document.querySelectorAll('#liveSub,#liveSub2').forEach(e=>e.textContent=sub);
+  document.getElementById('liveList').innerHTML=d.sessions.map(s=>{
+    const badge=s.online?'<span class="live-badge on">LIVE</span>':'<span class="live-badge off">OFFLINE</span>';
+    const who=s.discordId?discordUser(s.discordId,s.user):(s.user?esc(s.user):'<span style="color:var(--text-muted)">ユーザー不明</span>');
+    const meta=secret(s.key)+(s.ip?' · IP: '+secret(s.ip):'')+' · '+(LIVE_ACT[s.type]||s.type);
+    return '<div class="live-item"><div class="live-main">'+who+'<div class="activity-desc" style="margin-top:4px">'+meta+'</div></div><div class="live-side">'+badge+'<div class="activity-time">'+(s.online?'':(s.at?timeAgo(s.at):'—'))+'</div></div></div>';
+  }).join('')||'<div class="activity-item"><div class="activity-desc">登録プレイヤーがいません</div></div>';
+  hydrateDiscord();
+}
+function startLiveTimer(){
+  clearInterval(liveTimer);
+  liveTimer=setInterval(()=>{document.getElementById('page-live').classList.contains('active')?loadLive():stopLiveTimer();},1000);
+}
+function stopLiveTimer(){clearInterval(liveTimer);liveTimer=null;}
+async function loadDashboard(){
+  const r=await api('/admin/api/dashboard');
+  const d=await r.json();
+  const s=d.stats;
+  const card=(label,num,sub)=>'<div class="stat-card"><div class="stat-label">'+label+'</div><div class="stat-num">'+num+'</div><div class="stat-sub">'+sub+'</div></div>';
+  document.getElementById('dashStats').innerHTML=
+    card('総キー数',s.total,'停止中 '+s.revoked+'件')+
+    card('有効なキー',s.active,'24時間以内に期限切れ '+s.expiring24h+'件')+
+    card('未使用キー',s.unused,'期限切れ '+s.expired+'件')+
+    card('登録デバイス',s.bound,'24時間の違反 '+s.violations24h+'件・新規登録 '+s.activated24h+'件');
+  const events=[
+    ...d.recentLogs.map(l=>({at:l.at,title:LOG_TYPES[l.type]||l.type,desc:[l.key&&secret(l.key),l.user&&esc(l.user),l.detail&&hideKeys(l.detail),l.ip&&'IP: '+secret(l.ip)].filter(Boolean).join(' · ')})),
+    ...d.recentLicenses.map(l=>({at:l.createdAt,title:'キー発行',desc:secret(l.key)+' · '+(l.expiresAt?'有効期限 '+fmtDate(l.expiresAt):'無期限')})),
+    ...d.recentViolations.map(v=>({at:v.at,title:'違反検知',bad:true,desc:secret(v.key)+' · IP: '+secret(v.ip)}))
+  ].sort((a,b)=>new Date(b.at)-new Date(a.at)).slice(0,10);
+  const items=events.map(ev=>'<div class="activity-item"><div><div class="activity-title'+(ev.bad?' viol':'')+'">'+ev.title+'</div><div class="activity-desc">'+ev.desc+'</div></div><div class="activity-time">'+timeAgo(ev.at)+'</div></div>').join('');
+  document.getElementById('activityList').innerHTML=items||'<div class="activity-item"><div class="activity-desc">アクティビティなし</div></div>';
+}
+
+let debounceTimer;
+function debounceLoad(){clearTimeout(debounceTimer);debounceTimer=setTimeout(()=>{currentPage=0;loadLicenses();},300);}
+
+async function loadLicenses(){
+  await loadAlerts();
+  const q=document.getElementById('search').value;
+  const st=document.getElementById('filterStatus').value;
+  const r=await api('/admin/api/licenses?page='+currentPage+'&q='+encodeURIComponent(q)+'&status='+st);
+  const data=await r.json();
+  totalPages=data.pages;
+  document.getElementById('licStats').innerHTML=
+    '<div class="stat-card"><div class="stat-label">合計</div><div class="stat-num">'+data.stats.total+'</div></div>'+
+    '<div class="stat-card"><div class="stat-label">有効</div><div class="stat-num">'+data.stats.active+'</div></div>'+
+    '<div class="stat-card"><div class="stat-label">期限切れ</div><div class="stat-num">'+data.stats.expired+'</div></div>'+
+    '<div class="stat-card"><div class="stat-label">停止中</div><div class="stat-num">'+data.stats.revoked+'</div></div>';
+  document.getElementById('tbody').innerHTML=data.licenses.map(l=>'<tr>'+
+    '<td class="key-cell" onclick="copyKey(\''+l.key+'\')">'+keyHtml(l.key)+(l.note?'<div class="note-line" title="'+esc(l.note)+'">'+esc(l.note)+'</div>':'')+'</td>'+
+    '<td><span class="badge '+l.status+'">'+SL[l.status]+'</span>'+(alerts[l.key]?'<span class="watch" title="'+alertText(alerts[l.key])+'">要注意</span>':'')+'</td>'+
+    '<td>'+(l.expiresAt?fmtDate(l.expiresAt):'無期限')+'</td>'+
+    '<td style="color:var(--text-muted)">'+(l.hwid?'登録済み':l.redeemedAt?'初回起動待ち':'—')+'</td>'+
+    '<td>'+(l.usedBy?discordUser(l.usedBy.id,l.usedBy.username):'<span style="color:var(--text-muted)">—</span>')+'</td>'+
+    '<td>'+(l.violations?'<span class="viol">'+l.violations.c+'回 / '+l.violations.d+'台</span>':'<span style="color:var(--text-muted)">—</span>')+'</td>'+
+    '<td style="color:var(--text-dim)">'+fmtDate(l.createdAt)+'</td>'+
+    '<td><button onclick="openDetail(\''+l.key+'\')">詳細</button></td>'+
+    '</tr>').join('');
+  hydrateDiscord();
+  document.getElementById('pagination').innerHTML=
+    '<button onclick="prevPage()" '+(currentPage<=0?'disabled':'')+'>&#9664;</button>'+
+    '<span>'+(currentPage+1)+' / '+totalPages+'</span>'+
+    '<button onclick="nextPage()" '+(currentPage>=totalPages-1?'disabled':'')+'>&#9654;</button>';
+}
+
+const LOG_TYPES={login:'管理者ログイン',login_fail:'ログイン失敗',keygen:'キー発行',extend:'延長',shorten:'キー短縮',note:'メモ更新',enable:'有効化',revoke:'停止',hwreset:'HWIDリセット',reset_request:'HWIDリセット申請',reset_reject:'HWID申請の却下',auto_stop:'自動停止',settings:'検知設定の変更',vlclear:'違反クリア',delete:'キー削除',download:'ダウンロード',download_deny:'ダウンロード拒否',hwid_lock:'HWID登録',auth:'ローダー認証',upload:'ローダー更新',link_create:'リンク作成',link_delete:'リンク無効化',csv:'CSV出力',admin_add:'管理者追加',admin_password:'管理者パスワード変更',admin_role:'管理者の権限変更',admin_delete:'管理者削除',device_add:'端末登録',device_reset:'端末解除',login_device:'未登録端末の拒否',discord_link:'Discord連携'};
+document.getElementById('logType').innerHTML+=Object.entries(LOG_TYPES).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('');
+let logTimer,lastLogId=0,logReq=0;
+async function loadLogs(more){
+  const n=++logReq,body=document.getElementById('logBody');
+  const q=new URLSearchParams({type:document.getElementById('logType').value,q:document.getElementById('logSearch').value.trim(),before:more===true?lastLogId:0});
+  const d=await (await api('/admin/api/logs?'+q)).json();
+  if(n!==logReq)return;
+  const rows=d.logs.map(l=>'<tr><td>'+fmtDateTime(l.at)+'</td><td>'+esc(LOG_TYPES[l.type]||l.type)+'</td><td>'+secret(l.key)+'</td><td>'+userChip(l.userInfo,l.user)+'</td><td>'+userChip(l.issuer)+'</td><td>'+secret(l.ip)+'</td><td>'+(l.detail?hideKeys(l.detail):'—')+'</td></tr>').join('');
+  if(more===true)body.insertAdjacentHTML('beforeend',rows);
+  else body.innerHTML=rows||'<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:32px">ログはありません</td></tr>';
+  hydrateDiscord();
+  if(d.logs.length)lastLogId=d.logs[d.logs.length-1].id;
+  document.getElementById('logMore').hidden=!d.more;
+}
+
+const ROLES={viewer:'閲覧のみ',editor:'発行と延長',full:'すべて'};
+const ROLE_HELP={viewer:'キー・ログ・リンクを見るだけです。',editor:'閲覧に加えて、キーの発行、1件ずつの延長、メモの編集ができます。',full:'停止・削除・HWIDリセット・一括延長・CSV出力・ローダー更新・リンク作成もできます。'};
+const roleField=v=>'<div class="field"><label for="ad_role">権限</label><select id="ad_role" onchange="document.getElementById(\'roleHelp\').textContent=ROLE_HELP[this.value]">'+Object.entries(ROLES).map(([k,l])=>'<option value="'+k+'"'+(k===v?' selected':'')+'>'+l+'</option>').join('')+'</select><div class="activity-desc" id="roleHelp">'+ROLE_HELP[v]+'</div></div>';
+async function loadMe(){
+  const m=await (await api('/admin/api/me')).json();
+  if(!m.id)return;
+  document.getElementById('meName').textContent=m.id;
+  document.getElementById('meRole').textContent=m.owner?'オーナー':'管理者 · '+ROLES[m.role];
+  document.body.dataset.role=m.role;
+  loadAlerts();
+  document.getElementById('ownerNav').hidden=!m.owner;
+  document.getElementById('meLink').hidden=!!m.discord_id||!m.canLink;
+  document.getElementById('meDiscord').textContent=m.discord_id?'@'+m.discord_name:'';
+  if(m.discord_id){await fetchDiscord([m.discord_id]);document.getElementById('meAvatar').src=avatarUrl(m.discord_id);}
+}
+
+async function loadAdmins(){
+  const d=await (await api('/admin/api/admins')).json();
+  if(d.error){toast(d.error,true);return;}
+  document.getElementById('adminBody').innerHTML=d.admins.map(a=>'<tr><td>'+esc(a.id)+'</td><td>'+(a.owner?'オーナー':ROLES[a.role])+'</td><td>'+(a.discord_id?discordUser(a.discord_id,a.discord_name):'未連携')+'</td><td>'+(a.device_at?fmtDateTime(a.device_at)+'<div class="activity-desc">IP: '+secret(a.device_ip)+'</div>':'未登録')+'</td><td>'+(a.owner?'—':a.last_login?fmtDateTime(a.last_login):'未ログイン')+'</td><td>'+(a.device_at?'<button onclick="confirmDeviceReset(\''+a.id+'\','+!!a.owner+')">端末解除</button> ':'')+(a.owner?'':'<button onclick="openRoleForm(\''+a.id+'\',\''+a.role+'\')">権限変更</button> <button onclick="openAdminForm(\''+a.id+'\')">パスワード変更</button> <button class="danger" onclick="confirmAdminDelete(\''+a.id+'\')">削除</button>')+'</td></tr>').join('');
+  hydrateDiscord();
+}
+
+function openAdminForm(id){
+  document.getElementById('modalContent').innerHTML='<h2>'+(id?'パスワード変更: '+id:'管理者を追加')+'</h2>'+
+    (id?'':'<div class="field"><label for="ad_id">ユーザーID（半角英数字と _ . - の3〜32文字）</label><input id="ad_id" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32"></div>'+roleField('editor'))+
+    '<div class="field"><label for="ad_pass">パスワード（10文字以上）</label><input id="ad_pass" type="password" autocomplete="new-password" maxlength="128"></div>'+
+    '<div class="field"><label for="ad_pass2">パスワード（確認）</label><input id="ad_pass2" type="password" autocomplete="new-password" maxlength="128"></div>'+
+    '<div class="btns"><button onclick="closeModal()">キャンセル</button><button class="primary" onclick="saveAdmin('+(id?'\''+id+'\'':'')+')">'+(id?'変更':'追加')+'</button></div>';
+  document.getElementById('modal').className='modal-overlay show';
+}
+
+async function saveAdmin(id){
+  const password=document.getElementById('ad_pass').value;
+  if(password!==document.getElementById('ad_pass2').value){toast('パスワードが一致しません',true);return;}
+  const r=await api('/admin/api/admins'+(id?'/'+id+'/password':''),{method:'POST',body:JSON.stringify(id?{password}:{id:document.getElementById('ad_id').value,password,role:document.getElementById('ad_role').value})});
+  const d=await r.json();
+  if(d.error){toast(d.error,true);return;}
+  closeModal();toast(id?'パスワードを変更しました':'管理者を追加しました');loadAdmins();
+}
+
+function openRoleForm(id,role){
+  document.getElementById('modalContent').innerHTML='<h2>権限変更: '+id+'</h2>'+roleField(role)+
+    '<div class="btns"><button onclick="closeModal()">キャンセル</button><button class="primary" onclick="saveRole(\''+id+'\')">変更</button></div>';
+  document.getElementById('modal').className='modal-overlay show';
+}
+
+async function saveRole(id){
+  const role=document.getElementById('ad_role').value;
+  const d=await (await api('/admin/api/admins/'+id+'/role',{method:'POST',body:JSON.stringify({role})})).json();
+  if(d.error){toast(d.error,true);return;}
+  closeModal();toast(id+' の権限を「'+ROLES[role]+'」にしました');loadAdmins();
+}
+
+function confirmDeviceReset(id,owner){
+  document.getElementById('modalContent').innerHTML='<h2>端末の登録を解除</h2><p style="color:var(--text-dim)">'+id+' の端末登録を解除します。'+(owner?'この画面からもログアウトされます。':'ログイン中の場合はログアウトされます。')+'次に正しいパスワードでログインした端末が、新しく登録されます。</p>'+
+    '<div class="btns"><button onclick="closeModal()">キャンセル</button><button class="danger" onclick="resetDevice(\''+id+'\','+owner+')">解除する</button></div>';
+  document.getElementById('modal').className='modal-overlay show';
+}
+
+async function resetDevice(id,owner){
+  const d=await (await api('/admin/api/admins/'+id+'/device',{method:'DELETE'})).json();
+  if(d.error){toast(d.error,true);return;}
+  if(owner){doLogout();return;}
+  closeModal();toast('端末の登録を解除しました');loadAdmins();
+}
+
+function confirmAdminDelete(id){
+  document.getElementById('modalContent').innerHTML='<h2>管理者を削除</h2><p style="color:var(--text-dim)">'+id+' を削除します。ログイン中の場合もすぐに使えなくなります。</p>'+
+    '<div class="btns"><button onclick="closeModal()">キャンセル</button><button class="danger" onclick="deleteAdmin(\''+id+'\')">削除する</button></div>';
+  document.getElementById('modal').className='modal-overlay show';
+}
+
+async function deleteAdmin(id){
+  const d=await (await api('/admin/api/admins/'+id,{method:'DELETE'})).json();
+  if(d.error){toast(d.error,true);return;}
+  closeModal();toast('管理者を削除しました');loadAdmins();
+}
+
+let loaderToken='';
+const linkUrl=t=>BASE+'/d/'+t;
+
+async function loadLoader(){
+  const d=await (await api('/admin/api/loader')).json();
+  loaderToken=d.link;
+  renderLoaderFile(d.file);renderLink();
+}
+
+function renderLoaderFile(f){
+  document.getElementById('loaderFile').innerHTML=f?
+    '<div class="activity-item"><div><div class="activity-title">'+esc(f.name)+'</div><div class="activity-desc">'+(f.size?(f.size/1048576).toFixed(2)+' MB':'サイズ不明')+' · 更新: '+(f.uploadedAt?fmtDateTime(f.uploadedAt):'不明')+'</div></div></div>':
+    '<div class="activity-item"><div class="activity-desc">ファイルがありません</div></div>';
+}
+
+function renderLink(){
+  if(!loaderToken){document.getElementById('linkList').innerHTML='';return;}
+  document.getElementById('linkList').innerHTML='<div class="activity-item"><div style="min-width:0"><div class="activity-title key-cell" style="overflow-wrap:anywhere" onclick="copyLink(loaderToken)">'+linkUrl(loaderToken)+'</div><div class="activity-desc">固定リンク（変わりません）</div></div><div class="actions"><button class="primary" onclick="copyLink(loaderToken)">コピー</button></div></div>';
+}
+
+async function copyLink(t){
+  try{await navigator.clipboard.writeText(linkUrl(t));toast('リンクをコピーしました');}
+  catch{toast('コピーできませんでした。リンクを選択してコピーしてください',true);}
+}
+
+function showPicked(){
+  const f=document.getElementById('loaderInput').files[0];
+  document.getElementById('loaderPicked').textContent=f?f.name+'（'+(f.size/1048576).toFixed(2)+' MB）':'ファイルを選択';
+  document.getElementById('loaderPick').classList.toggle('has-file',!!f);
+}
+
+async function uploadLoader(){
+  const input=document.getElementById('loaderInput'),btn=document.getElementById('loaderUpload'),f=input.files[0];
+  if(!f){toast('ファイルを選択してください',true);return;}
+  if(f.size>25*1048576){toast('ファイルは25MBまでです',true);return;}
+  btn.disabled=true;btn.textContent='アップロード中...';
+  try{
+    const d=await (await api('/admin/api/loader?name='+encodeURIComponent(f.name),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:f})).json();
+    if(d.error)toast(d.error,true);
+    else{renderLoaderFile(d.file);input.value='';showPicked();toast('アップロードしました');}
+  }catch{toast('アップロードに失敗しました',true);}
+  btn.disabled=false;btn.textContent='アップロード';
+}
+
+let alerts={},watchSettings=null;
+const alertText=a=>'24時間に違反'+a.violations+'回・'+a.ips+'か所のIP';
+function setBadge(id,n){const b=document.getElementById(id);b.textContent=n;b.hidden=!n;}
+async function loadAlerts(){
+  const r=await api('/admin/api/alerts');
+  if(!r.ok)return;
+  const d=await r.json(),s=d.settings;
+  alerts=Object.fromEntries(d.alerts.map(a=>[a.key,a]));watchSettings=s;
+  setBadge('alertBadge',d.alerts.length);setBadge('resetBadge',d.pendingResets);
+  const stop=[s.stopViolations&&'違反'+s.stopViolations+'回',s.stopIps&&'IP '+s.stopIps+'か所'].filter(Boolean).join('または');
+  document.getElementById('watchInfo').textContent='24時間に違反'+s.warnViolations+'回以上、またはIPが'+s.warnIps+'か所以上で表示 · 自動停止: '+(stop?stop+'以上':'オフ');
+  document.getElementById('alertList').innerHTML=d.alerts.map(a=>'<div class="activity-item"><div><div class="activity-title">'+keyHtml(a.key)+' <span class="badge '+a.status+'">'+SL[a.status]+'</span></div><div class="activity-desc">'+alertText(a)+(a.usedBy?' · '+esc(a.usedBy.username):'')+'</div></div><button onclick="openDetail(\''+a.key+'\')">詳細</button></div>').join('')||'<div class="activity-item"><div class="activity-desc">要注意のキーはありません</div></div>';
+}
+
+function openSettings(){
+  const s=watchSettings;
+  if(!s)return;
+  const num=(id,label,min)=>'<div class="field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="number" min="'+min+'" max="100" value="'+s[id]+'"></div>';
+  document.getElementById('modalContent').innerHTML='<h2>検知の設定</h2><p style="color:var(--text-dim);margin-bottom:14px">キーごとに、直近24時間の回数で判定します。</p>'+
+    num('warnViolations','「要注意」にする違反の回数（1〜100）',1)+num('warnIps','「要注意」にするIPの数（2〜100）',2)+
+    num('stopViolations','自動停止する違反の回数（2〜100、0でオフ）',0)+num('stopIps','自動停止するIPの数（3〜100、0でオフ）',0)+
+    '<p style="color:var(--text-dim);font-size:12px">PCを替えた人やスマホ回線の人も当てはまることがあります。自動停止の回数は多めにしてください。</p>'+
+    '<div class="btns"><button onclick="closeModal()">キャンセル</button><button class="primary" onclick="saveSettings()">保存</button></div>';
+  document.getElementById('modal').className='modal-overlay show';
+}
+
+async function saveSettings(){
+  const body=Object.fromEntries(['warnViolations','warnIps','stopViolations','stopIps'].map(k=>{const v=document.getElementById(k).value;return [k,v===''?null:Number(v)];}));
+  const d=await (await api('/admin/api/settings',{method:'POST',body:JSON.stringify(body)})).json();
+  if(d.error){toast(d.error,true);return;}
+  closeModal();toast('設定を保存しました');loadAlerts();
+}
+
+const RESET_STATUS={pending:'確認待ち',approved:'承認済み',rejected:'却下'};
+async function loadResets(){
+  loadAlerts();
+  const d=await (await api('/admin/api/resets')).json();
+  if(d.error){toast(d.error,true);return;}
+  document.getElementById('resetBody').innerHTML=d.requests.map(r=>'<tr><td>'+fmtDateTime(r.at)+'</td><td class="key-cell" onclick="openDetail(\''+r.key+'\')">'+keyHtml(r.key)+(r.active===0?'<div class="note-line">停止中</div>':'')+'</td><td>'+discordUser(r.user_id,r.username)+'</td><td><div class="reason">'+hideKeys(r.reason)+'</div></td><td>'+r.resets+'回</td><td>'+RESET_STATUS[r.status]+(r.decided_by?'<div class="activity-desc">'+esc(r.decided_by)+' · '+fmtDateTime(r.decided_at)+'</div>':'')+'</td><td>'+(r.status==='pending'?'<button class="primary need-full" onclick="decideReset('+r.id+',true)">承認</button> <button class="danger need-full" onclick="decideReset('+r.id+',false)">却下</button>':'')+'</td></tr>').join('')||'<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:32px">申請はありません</td></tr>';
+  hydrateDiscord();
+}
+
+async function decideReset(id,ok){
+  const d=await (await api('/admin/api/resets/'+id+'/'+(ok?'approve':'reject'),{method:'POST'})).json();
+  if(d.error)toast(d.error,true);
+  else toast(ok?(d.stopped?'HWIDをリセットしました。キーは停止中のままです':'承認し、HWIDをリセットしました'):'申請を却下しました');
+  loadResets();
+}
+
+async function copyResetUrl(){
+  try{await navigator.clipboard.writeText(BASE+'/reset');toast('申請ページのURLをコピーしました');}
+  catch{toast('コピーできませんでした: '+BASE+'/reset',true);}
+}
+
+async function loadViolations(){
+  loadAlerts();
+  const r=await api('/admin/api/violations');
+  const data=await r.json();
+  document.getElementById('vlBody').innerHTML=data.violations.map(v=>'<tr>'+
+    '<td class="key-cell">'+secret(v.key)+'</td>'+
+    '<td>'+fmtDateTime(v.at)+'</td>'+
+    '<td>'+userChip(v.userInfo)+'</td>'+
+    '<td>'+userChip(v.issuer)+'</td>'+
+    '<td style="color:var(--text-muted)">'+secret(v.hwid)+'</td>'+
+    '<td style="color:var(--text-muted)">'+secret(v.ip)+'</td>'+
+    '</tr>').join('')||'<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:32px">違反なし</td></tr>';
+  hydrateDiscord();
+}
+
+function prevPage(){if(currentPage>0){currentPage--;loadLicenses();}}
+function nextPage(){if(currentPage<totalPages-1){currentPage++;loadLicenses();}}
+// Keys stay hidden until asked for; single keys can differ from the page-wide choice.
+let showKeys=false;
+const flippedKeys=new Set();
+const keyShown=k=>showKeys!==flippedKeys.has(k);
+const keyText=k=>keyShown(k)?k:k.startsWith('DKSD-')?k.split('-').map((p,i)=>i?'•'.repeat(p.length):p).join('-'):'••••••••';
+// A key, IP or PC ID that shows itself when clicked.
+function secret(v){
+  if(!v)return '—';
+  v=String(v);
+  return '<span class="sec" role="button" tabindex="0" data-key="'+esc(v)+'" title="クリックで表示・非表示" onclick="event.stopPropagation();toggleKey(this.dataset.key)" onkeydown="if(event.key===\'Enter\')this.click()">'+esc(keyText(v))+'</span>';
+}
+// Free text with any full key inside it hidden.
+const hideKeys=t=>String(t).split(/(DKSD(?:-[0-9A-F]{4}){4})/).map((p,i)=>i%2?secret(p):esc(p)).join('');
+const eyeLabel=k=>keyShown(k)?'キーを隠す':'キーを表示';
+function keyHtml(k){
+  return '<span data-key="'+k+'">'+keyText(k)+'</span><button class="eye" data-eye="'+k+'" aria-pressed="'+keyShown(k)+'" aria-label="'+eyeLabel(k)+'" title="'+eyeLabel(k)+'" onclick="event.stopPropagation();toggleKey(\''+k+'\')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button>';
+}
+function paintKeys(){
+  document.querySelectorAll('[data-key]').forEach(e=>{e.textContent=keyText(e.dataset.key);});
+  document.querySelectorAll('[data-eye]').forEach(e=>{const k=e.dataset.eye;e.setAttribute('aria-pressed',keyShown(k));e.setAttribute('aria-label',eyeLabel(k));e.title=eyeLabel(k);});
+  document.querySelectorAll('.secrets-toggle').forEach(b=>{b.textContent=showKeys?'キー・IPを隠す':'キー・IPを表示';b.setAttribute('aria-pressed',showKeys);});
+}
+function toggleKeys(){showKeys=!showKeys;flippedKeys.clear();paintKeys();}
+function toggleKey(k){if(!flippedKeys.delete(k))flippedKeys.add(k);paintKeys();}
+async function copyKey(k){
+  try{await navigator.clipboard.writeText(k);toast('キーをコピーしました');}
+  catch{toast('コピーできませんでした',true);}
+}
+
+async function exportCsv(){const r=await api('/admin/api/csv');if(!r.ok){toast('CSVを出力できませんでした',true);return;}const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='licenses.csv';a.click();}
+
+function openKeygen(){
+  document.getElementById('modalContent').innerHTML='<h2>キー発行</h2>'+
+    '<div class="field"><label>有効期間</label><select id="kg_period"><option value="1w">1週間</option><option value="1m">1ヶ月</option><option value="3m">3ヶ月</option><option value="lifetime">無期限</option></select></div>'+
+    '<div class="field"><label>発行数（最大50）</label><input id="kg_count" type="number" value="1" min="1" max="50"></div>'+
+    '<div class="btns"><button onclick="closeModal()">キャンセル</button><button class="primary" onclick="doKeygen()">発行</button></div>';
+  document.getElementById('modal').className='modal-overlay show';
+}
+
+async function doKeygen(){
+  const period=document.getElementById('kg_period').value;
+  const count=Number(document.getElementById('kg_count').value)||1;
+  const r=await api('/admin/api/keygen',{method:'POST',body:JSON.stringify({period,count})});
+  const data=await r.json();
+  if(data.error){toast(data.error,true);return;}
+  closeModal();
+  document.getElementById('modalContent').innerHTML='<h2>'+data.keys.length+'件のキーを発行</h2>'+
+    '<div style="background:var(--surface);padding:14px;border-radius:8px;border:1px solid var(--border);font-family:monospace;font-size:12px;max-height:280px;overflow-y:auto">'+
+    data.keys.map(k=>'<div style="padding:4px 0;cursor:pointer;color:var(--white)" onclick="copyKey(\''+k+'\')">'+k+'</div>').join('')+'</div>'+
+    '<div style="margin-top:8px;font-size:11px;color:var(--text-muted)">期間: '+data.duration+(data.expiresAt?' · 有効期限: '+fmtDate(data.expiresAt):'')+'</div>'+
+    '<div class="btns"><button class="primary" onclick="closeModal();loadLicenses();">閉じる</button></div>';
+  document.getElementById('modal').className='modal-overlay show';
+  toast(data.keys.length+'件のキーを発行しました');
+}
+
+function noteField(l){
+  const by=l.noteAt?'最終更新: '+esc(l.noteBy)+' · '+fmtDateTime(l.noteAt):'';
+  const canEdit=['editor','full'].includes(document.body.dataset.role);
+  if(!canEdit&&!l.note)return '';
+  return '<div style="margin-top:14px"><label for="noteText">メモ</label>'+
+    (canEdit?'<textarea id="noteText" maxlength="500" placeholder="購入日・金額・対応履歴など（500文字まで）">'+esc(l.note||'')+'</textarea>':'<div class="note-text">'+esc(l.note)+'</div>')+
+    '<div class="note-foot"><span class="activity-desc">'+by+'</span>'+(canEdit?'<button class="primary" onclick="saveNote(\''+l.key+'\')">メモを保存</button>':'')+'</div></div>';
+}
+
+async function saveNote(key){
+  const d=await (await api('/admin/api/note/'+key,{method:'POST',body:JSON.stringify({note:document.getElementById('noteText').value})})).json();
+  if(d.error){toast(d.error,true);return;}
+  closeModal();toast(d.note?'メモを保存しました':'メモを空にしました');loadLicenses();
+}
+
+async function openDetail(key){
+  const r=await api('/admin/api/verify/'+encodeURIComponent(key));
+  const l=await r.json();
+  if(l.error){toast(l.error,true);return;}
+  document.getElementById('modalContent').innerHTML='<h2>キー詳細</h2>'+
+    '<div class="detail-grid">'+
+    '<div class="item"><div class="dlabel">キー</div><div class="dvalue" style="cursor:pointer;color:var(--white)" onclick="copyKey(\''+l.key+'\')">'+keyHtml(l.key)+'</div></div>'+
+    '<div class="item"><div class="dlabel">ステータス</div><div class="dvalue"><span class="badge '+l.status+'">'+SL[l.status]+'</span></div></div>'+
+    '<div class="item"><div class="dlabel">有効期限</div><div class="dvalue">'+(l.expiresAt?fmtDateTime(l.expiresAt):'無期限')+'</div></div>'+
+    '<div class="item"><div class="dlabel">HWID</div><div class="dvalue" style="color:var(--text-dim)">'+(l.hwid?secret(l.hwid.slice(0,16)+'...'):l.redeemedAt?'初回起動待ち':'なし')+'</div></div>'+
+    '<div class="item"><div class="dlabel">ユーザー</div><div class="dvalue">'+(l.usedBy?discordUser(l.usedBy.id,l.usedBy.username):'未割当')+'</div></div>'+
+    '<div class="item"><div class="dlabel">発行者</div><div class="dvalue">'+userChip(l.issuer)+'</div></div>'+
+    '<div class="item"><div class="dlabel">作成日</div><div class="dvalue" style="color:var(--text-dim)">'+fmtDateTime(l.createdAt)+'</div></div>'+
+    '</div>'+
+    noteField(l)+
+    (alerts[l.key]?'<p class="viol" style="margin-top:14px">要注意: '+alertText(alerts[l.key])+'</p>':'')+
+    (l.resets.length||l.lastHwReset?'<h3 style="margin-top:16px;font-size:12px;color:var(--text-muted);letter-spacing:1px">HWIDリセット履歴 ('+(l.resets.length>=20?'20回以上':l.resets.length+'回')+')</h3><div style="max-height:120px;overflow-y:auto;font-size:11px;margin-top:6px;color:var(--text-dim)">'+(l.resets.map(r=>'<div style="padding:5px 0;border-bottom:1px solid var(--border)">'+fmtDateTime(r.at)+' · '+esc(r.user||'—')+(r.detail?' · '+esc(r.detail):'')+'</div>').join('')||'<div>最後のリセット: '+fmtDateTime(l.lastHwReset)+'（記録開始前）</div>')+'</div>':'')+
+    (l.violations&&l.violations.length?'<h3 style="margin-top:16px;font-size:12px;color:var(--text-muted);letter-spacing:1px">違反履歴 ('+l.violations.length+'件)</h3><div style="max-height:120px;overflow-y:auto;font-size:11px;margin-top:6px">'+l.violations.map(v=>'<div style="padding:5px 0;border-bottom:1px solid var(--border);color:var(--text-dim)">'+fmtDateTime(v.at)+' <span style="color:var(--red)">PC:'+secret(v.hwid)+'</span> IP:'+secret(v.ip)+'</div>').join('')+'</div>':'')+
+    '<div class="btns" style="flex-wrap:wrap">'+
+    (l.hwid?'<button class="need-full" onclick="doAction(\'hwreset\',\''+key+'\')">HWIDリセット</button>':'')+
+    '<button class="need-edit" onclick="openExtend(\''+key+'\')">延長</button>'+
+    '<button class="need-edit" onclick="openShorten(\''+key+'\')">短縮</button>'+
+    (l.status==="revoked"?'<button class="success need-full" onclick="doAction(\'enable\',\''+key+'\')">有効化</button>':'<button class="need-full" onclick="doAction(\'revoke\',\''+key+'\')">停止</button>')+
+    (l.violations&&l.violations.length?'<button class="need-full" onclick="doAction(\'vlclear\',\''+key+'\')">違反クリア</button>':'')+
+    '<button class="danger need-full" onclick="confirmDelete(\''+key+'\')">削除</button>'+
+    '<button onclick="closeModal()">閉じる</button></div>';
+  hydrateDiscord();
+  document.getElementById('modal').className='modal-overlay show';
+}
+
+const discordUsers={};
+const defaultAvatar=id=>'https://cdn.discordapp.com/embed/avatars/'+Number((BigInt(id)>>22n)%6n)+'.png';
+const avatarUrl=id=>discordUsers[id]?.avatar?'https://cdn.discordapp.com/avatars/'+id+'/'+encodeURIComponent(discordUsers[id].avatar)+'.png?size=64':defaultAvatar(id);
+function discordUser(id,name){
+  id=String(id);
+  if(!/^\d{15,21}$/.test(id))return esc(name);
+  const u=discordUsers[id]||{username:name,name};
+  return '<a class="duser" data-did="'+id+'" href="https://discord.com/users/'+id+'" target="_blank" rel="noopener noreferrer" title="Discordのプロフィールを開く"><img src="'+avatarUrl(id)+'" alt="" onerror="avatarFallback(this)"><span><b>'+esc(u.name)+'</b><small>@'+esc(u.username)+' · '+id+'</small></span></a>';
+}
+function avatarFallback(img){img.onerror=null;const a=img.closest('[data-did]');img.src=defaultAvatar(a?a.dataset.did:'0');}
+function userChip(u,fallback){
+  if(!u)return fallback?'<span class="uchip">'+esc(fallback)+'</span>':'<span style="color:var(--text-muted)">—</span>';
+  if(u.discordId)return discordUser(u.discordId,u.username||u.name);
+  return '<span class="uchip">'+esc(u.username||u.name||'—')+'</span>';
+}
+async function fetchDiscord(ids){
+  ids=[...new Set(ids)].filter(id=>!discordUsers[id]);
+  for(let i=0;i<ids.length;i+=40){
+    const d=await (await api('/admin/api/discord?ids='+ids.slice(i,i+40).join(','))).json();
+    Object.assign(discordUsers,d.users);
+    if(d.error)toast('Discordのアイコンを取得できませんでした: '+d.error,true);
+  }
+}
+async function hydrateDiscord(){
+  await fetchDiscord([...document.querySelectorAll('[data-did]')].map(e=>e.dataset.did));
+  document.querySelectorAll('[data-did]').forEach(e=>{
+    const id=e.dataset.did,u=discordUsers[id];
+    if(!u)return;
+    e.querySelector('img').src=avatarUrl(id);
+    e.querySelector('b').textContent=u.name;
+    e.querySelector('small').textContent='@'+u.username+' · '+id;
+  });
+}
+async function linkDiscord(){
+  const d=await (await api('/admin/api/discord/link',{method:'POST'})).json();
+  if(d.error){toast(d.error,true);return;}
+  location.href=d.url;
+}
+
+async function doAction(action,key){
+  let r;
+  if(action==='enable')r=await api('/admin/api/enable/'+key,{method:'POST'});
+  else if(action==='revoke')r=await api('/admin/api/revoke/'+key,{method:'POST'});
+  else if(action==='hwreset')r=await api('/admin/api/hwreset/'+key,{method:'POST'});
+  else if(action==='vlclear')r=await api('/admin/api/vlclear/'+key,{method:'POST'});
+  const data=await r.json();
+  if(data.error){toast(data.error,true);return;}
+  const names={enable:'有効化',revoke:'停止',hwreset:'HWIDリセット',vlclear:'違反クリア'};
+  toast((names[action]||action)+'が完了しました');
+  closeModal();loadLicenses();
+}
+
+function confirmDelete(key){
+  document.getElementById('modalContent').innerHTML='<h2>削除確認</h2>'+
+    '<p style="color:var(--text-dim);margin-bottom:14px">以下のキーを完全に削除します。この操作は取り消せません。</p>'+
+    '<div style="background:var(--surface);padding:12px;border-radius:8px;border:1px solid var(--border);font-family:monospace;color:var(--red);text-align:center;font-size:13px">'+keyHtml(key)+'</div>'+
+    '<div class="btns" style="margin-top:20px"><button onclick="closeModal()">キャンセル</button><button class="danger" onclick="reallyDelete(\''+key+'\')">削除する</button></div>';
+  document.getElementById('modal').className='modal-overlay show';
+}
+
+async function reallyDelete(key){
+  const d=await (await api('/admin/api/delete/'+key,{method:'DELETE'})).json();
+  if(d.error){toast(d.error,true);return;}
+  toast('キーを削除しました');closeModal();loadLicenses();
+}
+
+function extendFields(allowLifetime){
+  return '<div class="field"><label for="ext_period">期間</label><select id="ext_period"><option value="1w">1週間</option><option value="1m">1ヶ月</option><option value="3m">3ヶ月</option>'+(allowLifetime?'<option value="lifetime">無期限</option>':'')+'</select></div>'+
+    '<div class="field"><label for="ext_custom">カスタム延長（入力すると優先）</label><input id="ext_custom" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="例: +3d / +12h / +2w / +1m2d / +90日" onkeydown="if(event.key===\'Enter\')doExtend(\''+(allowLifetime===undefined?'':allowLifetime?'__KEY__':'ALL')+'\')"></div>'+
+    '<div class="activity-desc" style="margin:-6px 0 10px">使える単位: h(時間) d(日) w(週) m(月=30日) y(年) / 日本語可。+ は省略可。</div>';
+}
+function openExtend(key){
+  document.getElementById('modalContent').innerHTML='<h2>キー延長</h2><p style="font-family:monospace;font-size:12px;margin-bottom:14px;color:var(--text-dim)">'+keyHtml(key)+'</p>'+
+    extendFields(true).replace('__KEY__',key)+
+    '<div class="btns"><button onclick="closeModal()">キャンセル</button><button class="primary" onclick="doExtend(\''+key+'\')">延長</button></div>';
+  document.getElementById('modal').className='modal-overlay show';
+}
+
+function openExtendAll(){
+  document.getElementById('modalContent').innerHTML='<h2>全キー一括延長</h2>'+
+    extendFields(false)+
+    '<div class="btns"><button onclick="closeModal()">キャンセル</button><button class="danger" onclick="doExtend(\'ALL\')">一括延長</button></div>';
+  document.getElementById('modal').className='modal-overlay show';
+}
+
+async function doExtend(key){
+  const custom=document.getElementById('ext_custom').value.trim();
+  const period=custom||document.getElementById('ext_period').value;
+  const r=await api('/admin/api/extend',{method:'POST',body:JSON.stringify({key,period})});
+  const data=await r.json();
+  if(data.error){toast(data.error,true);return;}
+  toast((key==='ALL'?'全キーを延長しました':'キーを延長しました')+(data.duration?'（'+data.duration+'）':''));
+  closeModal();loadLicenses();
+}
+
+function openShorten(key){
+  document.getElementById('modalContent').innerHTML='<h2>キー短縮</h2><p style="font-family:monospace;font-size:12px;margin-bottom:14px;color:var(--text-dim)">'+keyHtml(key)+'</p>'+
+    '<div class="field"><label for="sh_period">短縮する期間</label><select id="sh_period"><option value="1d">1日</option><option value="3d">3日</option><option value="1w">1週間</option><option value="1m">1ヶ月</option></select></div>'+
+    '<div class="field"><label for="sh_custom">カスタム短縮（入力すると優先）</label><input id="sh_custom" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="例: -3d / -12h / -1w / -30日" onkeydown="if(event.key===\'Enter\')doShorten(\''+key+'\')"></div>'+
+    '<div class="activity-desc" style="margin:-6px 0 10px">期限から指定分を引きます。期限を過ぎる場合は現在時刻で期限切れになります。無期限キーは短縮不可。</div>'+
+    '<div class="btns"><button onclick="closeModal()">キャンセル</button><button class="danger" onclick="doShorten(\''+key+'\')">短縮</button></div>';
+  document.getElementById('modal').className='modal-overlay show';
+}
+
+async function doShorten(key){
+  const custom=document.getElementById('sh_custom').value.trim();
+  const period=custom||document.getElementById('sh_period').value;
+  const r=await api('/admin/api/shorten',{method:'POST',body:JSON.stringify({key,period})});
+  const data=await r.json();
+  if(data.error){toast(data.error,true);return;}
+  toast('キーを短縮しました'+(data.duration?'（'+data.duration+'）':'')+(data.expiredNow?'・期限切れになりました':''));
+  closeModal();loadLicenses();
+}
+
+checkSession();
+</script>
+</body>
+</html>

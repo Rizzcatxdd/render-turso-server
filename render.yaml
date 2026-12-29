@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: darkside-license
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install
+    startCommand: node server.mjs
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      - key: AUTH_PASSWORD
+        sync: false
+      - key: DISCORD_TOKEN
+        sync: false
+      - key: DISCORD_CLIENT_ID
+        value: "1585007671260618795"
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
+      - key: DISCORD_PUBLIC_KEY
+        value: "59a9b9f72944dc12198cd61c7cac25294baac8222e50e867e27694a1b46fdd76"
+      - key: WEBHOOK_URL
+        sync: false
+      - key: SUSPECT_DEVICES
+        value: "2"

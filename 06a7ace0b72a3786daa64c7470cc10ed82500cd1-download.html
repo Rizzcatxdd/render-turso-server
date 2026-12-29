@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>DARKSIDE</title>
+<link rel="icon" type="image/png" href="/logo.png">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{position:relative;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;font:14px 'Inter','Noto Sans JP',sans-serif;color:#f4f4f6;background:#050506;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;z-index:-1;transform-origin:center;will-change:transform;background:radial-gradient(420px 300px at 58% 62%,rgba(255,255,255,.13),transparent 70%),radial-gradient(520px 380px at 94% 10%,rgba(255,255,255,.08),transparent 70%),radial-gradient(460px 420px at 4% 4%,rgba(255,255,255,.1),transparent 70%),linear-gradient(160deg,#0c0c0f,#040405 60%,#0a0a0c);animation:ds-drift 30s ease-in-out infinite}
+body::after{content:'';position:fixed;inset:-25%;z-index:-1;pointer-events:none;opacity:.55;will-change:transform;
+ background:
+  radial-gradient(38% 46% at 28% 32%,rgba(130,140,255,.12),transparent 70%),
+  radial-gradient(42% 44% at 72% 58%,rgba(188,128,255,.10),transparent 70%),
+  radial-gradient(40% 40% at 52% 88%,rgba(120,205,255,.09),transparent 70%);
+ filter:blur(34px);animation:ds-aurora 42s linear infinite}
+@keyframes ds-drift{0%,100%{transform:translate3d(0,0,0) scale(1.06)}50%{transform:translate3d(-2.2%,-1.6%,0) scale(1.14)}}
+@keyframes ds-aurora{0%{transform:translate3d(-7%,-5%,0) rotate(0deg)}50%{transform:translate3d(7%,5%,0) rotate(180deg)}100%{transform:translate3d(-7%,-5%,0) rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){body::before,body::after{animation:none!important}}
+
+main{width:400px;max-width:100%;padding:36px;text-align:center;border:1px solid rgba(255,255,255,.22);border-radius:18px;background:linear-gradient(160deg,rgba(255,255,255,.13),rgba(255,255,255,.035) 45%,rgba(255,255,255,.055))}
+img{width:270px;max-width:100%;margin-bottom:20px;filter:drop-shadow(0 0 18px rgba(255,255,255,.2))}
+h1{font-size:20px;margin-bottom:10px}
+p{color:#a9a9b2;overflow-wrap:anywhere;line-height:1.6}
+form{margin-top:22px;text-align:left}
+label{display:block;font-size:12px;font-weight:700;color:#a9a9b2;margin-bottom:7px}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.045);color:#f4f4f6;font:14px Consolas,monospace;text-align:center;text-transform:uppercase}
+input::placeholder{color:#85858f}
+input:focus-visible{outline:none;border-color:rgba(255,255,255,.5);box-shadow:0 0 0 3px rgba(255,255,255,.1)}
+select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:#1b1b1f;color:#f4f4f6;font:14px 'Inter','Noto Sans JP',sans-serif}
+textarea{min-height:84px;resize:vertical}
+select:focus-visible,textarea:focus-visible{outline:none;border-color:rgba(255,255,255,.5);box-shadow:0 0 0 3px rgba(255,255,255,.1)}
+.sent{margin-top:16px;color:#8fe3b5;font-weight:700}
+.history{margin-top:22px;text-align:left;font-size:12px;color:#a9a9b2}
+.history div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.12)}
+.error{color:#ff8a8a;font-size:12px;text-align:center}
+.error:not(:empty){margin-top:10px}
+.note{margin-top:16px;font-size:12px}
+.account{margin-top:14px}.account a{color:#f4f4f6}
+.btn{display:block;text-decoration:none;margin-top:22px!important}
+button,.btn{width:100%;margin-top:12px;cursor:pointer;font:700 14px 'Inter','Noto Sans JP',sans-serif;padding:13px;border-radius:10px;border:1px solid rgba(255,255,255,.34);background:linear-gradient(180deg,rgba(255,255,255,.27),rgba(255,255,255,.13));color:#fff}
+button:hover,.btn:hover{background:rgba(255,255,255,.34)}
+button:focus-visible,.btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
+</style>
+</head>
+<body><main><img src="/logo.png" alt="DARKSIDE">{{BODY}}</main></body>
+</html>
