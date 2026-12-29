@@ -1031,17 +1031,198 @@ async function requestReset(env, user, key, reason, ip) {
   return r.meta.changes ? null : "\u3053\u306E\u30AD\u30FC\u306F\u3059\u3067\u306B\u7533\u8ACB\u6E08\u307F\u3067\u3059\u3002\u7BA1\u7406\u8005\u306E\u78BA\u8A8D\u3092\u304A\u5F85\u3061\u304F\u3060\u3055\u3044";
 }
 __name(requestReset, "requestReset");
+async function requestKeyReset(env, key, reason, ip) {
+  if (!key) return "ライセンスキーを入力してください";
+  if (!reason) return "理由を入力してください";
+  if (reason.length > MAX_REASON) return "理由は" + MAX_REASON + "文字までです";
+  const lic = await getLic(env, key);
+  if (!lic) return "キーが正しくありません";
+  const st = statusOf(lic);
+  if (st === "revoked") return "このキーは停止されています";
+  if (st === "expired") return "このキーの有効期限は切れています";
+  if (!lic.hwid) return "このキーはまだPCにロックされていません。PCにロックされているキーのみ申請できます";
+  const nowMs = Date.now();
+  const cutoff = new Date(nowMs - RETRY_DAYS * 864e5).toISOString();
+  const decided = await env.DB.prepare("SELECT decided_at FROM license_reset_requests WHERE key = ? AND status <> 'pending' AND decided_at > ? ORDER BY decided_at DESC LIMIT 1").bind(key, cutoff).first();
+  if (decided) {
+    const retryAt = new Date(new Date(decided.decided_at).getTime() + RETRY_DAYS * 864e5).toISOString();
+    return "このキーは" + fmtJst(retryAt) + "以降にもう一度申請できます";
+  }
+  const recentIp = await env.DB.prepare("SELECT COUNT(*) AS c FROM license_reset_requests WHERE ip = ? AND at > ?").bind(ip, new Date(nowMs - 864e5).toISOString()).first();
+  if (recentIp && recentIp.c >= 10) return "申請が続いたため、しばらく時間をおいてからやり直してください";
+  const r = await env.DB.prepare("INSERT OR IGNORE INTO license_reset_requests (key, user_id, username, reason, at, ip) VALUES (?, ?, ?, ?, ?, ?)").bind(key, "", "キー入力", reason, new Date(nowMs).toISOString(), ip).run();
+  return r.meta.changes ? null : "このキーはすでに申請済みです。管理者の確認をお待ちください";
+}
+__name(requestKeyReset, "requestKeyReset");
+function maskLicenseKey(k) {
+  const m = /^DKSD-([0-9A-F]{4})-([0-9A-F]{4})-([0-9A-F]{4})-([0-9A-F]{4})$/.exec(k || "");
+  return m ? "DKSD-••••-••••-••••-" + m[4] : String(k || "").slice(0, 4) + "…" + String(k || "").slice(-4);
+}
+__name(maskLicenseKey, "maskLicenseKey");
+function resetHistoryRows(rows) {
+  return rows.map((r) => `<div class="row"><span class="k">${escapeHtml(maskLicenseKey(r.key))}</span><span class="d">${escapeHtml(fmtJst(r.at))}</span><span class="badge ${r.status === "approved" ? "approved" : r.status === "rejected" ? "rejected" : "pending"}">${escapeHtml(RESET_STATUS[r.status] || r.status)}</span></div>`).join("");
+}
+__name(resetHistoryRows, "resetHistoryRows");
+function resetSiteHtml(d) {
+  const formKey = `<form id="reset-form" method="post" action="/reset">
+  <div class="field"><label for="key">ライセンスキー</label><input class="key-input" id="key" name="key" value="${escapeHtml(d.key)}" placeholder="DKSD-XXXX-XXXX-XXXX-XXXX" maxlength="64" autocomplete="off" autocapitalize="characters" spellcheck="false" required></div>
+  <div class="field"><div class="reason-head"><label for="reason">申請理由</label><span class="count" id="rcount"></span></div><textarea id="reason" name="reason" maxlength="${MAX_REASON}" placeholder="例: PCを買い替えたため" required>${escapeHtml(d.reason)}</textarea></div>
+  <button type="submit">申請する</button>
+</form>`;
+  const formDiscord = `<form id="reset-form" method="post" action="/reset">
+  <div class="field"><label for="key">ライセンスキー</label><select id="key" name="key">${d.keys.map((l) => `<option value="${escapeHtml(l.key)}"${l.key === d.key ? " selected" : ""}>${escapeHtml(l.key)}${l.active ? "" : "（停止中）"}</option>`).join("")}</select></div>
+  <div class="field"><div class="reason-head"><label for="reason">申請理由</label><span class="count" id="rcount"></span></div><textarea id="reason" name="reason" maxlength="${MAX_REASON}" placeholder="例: PCを買い替えたため" required>${escapeHtml(d.reason)}</textarea></div>
+  <button type="submit">申請する</button>
+</form>`;
+  const discordWait = [...d.cooling].filter(([k]) => !d.pending.has(k)).map(([k, t]) => `<p class="hint">${escapeHtml(maskLicenseKey(k))} は ${escapeHtml(fmtJst(new Date(t).toISOString()))} 以降にもう一度申請できます。</p>`).join("");
+  const discordBlock = d.user ? `<div class="account"><span>Discord: <b>@${escapeHtml(d.user.username)}</b></span><a href="/reset/discord">変更</a></div>` + (d.keys.length ? formDiscord : `<p class="empty">${d.pending.size || d.cooling.size ? "今申請できるキーはほかにありません。確認待ちの申請は下の「申請状況」で確認できます。" : "申請できるキーがありません。キーを使用したDiscordアカウントでログインしているか確認してください。まだPCにロックされていないキーは、申請なしでそのまま使えます。"}</p>`) + (d.pending.size ? `<p class="hint">確認待ちの申請があります。結果は下の「申請状況」に表示されます。</p>` : "") + discordWait : "";
+  const anonBlock = d.sent ? `<a class="btn ghost" href="/reset">続けて別のキーを申請する</a>` : formKey + (d.discord ? `<div class="divider">または</div><a class="btn ghost" href="/reset/discord">Discordでログインして申請する</a><p class="hint">Discord連携済みのキーは、アカウントに紐づくキーから選んで申請できます。</p>` : "");
+  const statusRows = d.history.length ? `<div class="rows">${resetHistoryRows(d.history)}</div>` : (d.lookupKey ? `<p class="empty">このキーの申請履歴はありません。</p>` : (d.user ? `<p class="empty">まだ申請はありません。</p>` : ""));
+  const lookupForm = d.user ? "" : `<form class="lookup" method="get" action="/reset#status"><label for="lookup-key">キーで申請状況を確認</label><div class="lookup-row"><input class="key-input" id="lookup-key" name="key" value="${escapeHtml(d.lookupKey)}" placeholder="DKSD-XXXX-XXXX-XXXX-XXXX" maxlength="64" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button type="submit" class="ghost">確認</button></div></form>`;
+  return `<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>HWIDリセット申請 — DARKSIDE</title>
+<link rel="icon" type="image/png" href="/logo.png">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+html{color-scheme:dark}
+body{position:relative;min-height:100vh;font:14px/1.65 'Inter','Noto Sans JP',sans-serif;color:#f4f4f6;background:#050506;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;z-index:-1;transform-origin:center;will-change:transform;background:radial-gradient(420px 300px at 58% 62%,rgba(255,255,255,.13),transparent 70%),radial-gradient(520px 380px at 94% 10%,rgba(255,255,255,.08),transparent 70%),radial-gradient(460px 420px at 4% 4%,rgba(255,255,255,.1),transparent 70%),linear-gradient(160deg,#0c0c0f,#040405 60%,#0a0a0c);animation:ds-drift 30s ease-in-out infinite}
+body::after{content:'';position:fixed;inset:-25%;z-index:-1;pointer-events:none;opacity:.55;will-change:transform;background:radial-gradient(38% 46% at 28% 32%,rgba(130,140,255,.12),transparent 70%),radial-gradient(42% 44% at 72% 58%,rgba(188,128,255,.10),transparent 70%),radial-gradient(40% 40% at 52% 88%,rgba(120,205,255,.09),transparent 70%);filter:blur(34px);animation:ds-aurora 42s linear infinite}
+@keyframes ds-drift{0%,100%{transform:translate3d(0,0,0) scale(1.06)}50%{transform:translate3d(-2.2%,-1.6%,0) scale(1.14)}}
+@keyframes ds-aurora{0%{transform:translate3d(-7%,-5%,0) rotate(0deg)}50%{transform:translate3d(7%,5%,0) rotate(180deg)}100%{transform:translate3d(-7%,-5%,0) rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){body::before,body::after{animation:none!important}}
+.wrap{position:relative;width:100%;max-width:1040px;margin:0 auto;padding:34px 22px 54px}
+.brand{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:34px}
+.logo{width:190px;max-width:55%;height:auto;filter:drop-shadow(0 0 16px rgba(255,255,255,.18))}
+.pill{font-size:11px;font-weight:700;letter-spacing:.14em;color:#c9c9d4;padding:7px 12px;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:rgba(255,255,255,.05);white-space:nowrap}
+.hero{max-width:660px;margin-bottom:26px}
+h1{font-size:clamp(26px,4vw,36px);font-weight:800;letter-spacing:-.01em;line-height:1.25;margin-bottom:10px}
+.lead{color:#a9a9b2;font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:18px;align-items:start}
+.card{border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:26px;background:linear-gradient(160deg,rgba(255,255,255,.105),rgba(255,255,255,.03) 48%,rgba(255,255,255,.05));box-shadow:0 24px 70px rgba(0,0,0,.35)}
+.card.flat{padding:20px;background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.02))}
+.side{display:grid;gap:18px}
+h2{font-size:12px;font-weight:700;letter-spacing:.1em;color:#d6d6e0;margin-bottom:13px;text-transform:uppercase}
+.steps{list-style:none;display:grid;gap:11px}
+.steps li{display:flex;gap:11px;align-items:flex-start;color:#b9b9c3;font-size:13px}
+.steps li span{flex:0 0 auto;width:22px;height:22px;border-radius:50%;border:1px solid rgba(255,255,255,.28);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;background:rgba(255,255,255,.06)}
+.notes{list-style:none;display:grid;gap:9px;font-size:12px;color:#a9a9b2}
+.notes li{padding-left:14px;position:relative}
+.notes li::before{content:'';position:absolute;left:0;top:.62em;width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.45)}
+label{display:block;font-size:12px;font-weight:700;color:#a9a9b2;margin:0 0 7px}
+.field + .field{margin-top:16px}
+input,select,textarea{width:100%;padding:12px 13px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.045);color:#f4f4f6;font:14px 'Inter','Noto Sans JP',sans-serif;transition:border-color .15s,box-shadow .15s}
+.key-input{font-family:Consolas,ui-monospace,monospace!important;letter-spacing:.06em;text-transform:uppercase}
+.key-input::placeholder{color:#77777f;letter-spacing:.02em}
+select{background-color:#151519}
+textarea{min-height:104px;resize:vertical;line-height:1.6}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;border-color:rgba(255,255,255,.5);box-shadow:0 0 0 3px rgba(255,255,255,.1)}
+.reason-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px}
+.reason-head label{margin:0}
+.count{font-size:11px;color:#8d8d98;font-variant-numeric:tabular-nums}
+button,.btn{width:100%;margin-top:18px;cursor:pointer;font:700 14px 'Inter','Noto Sans JP',sans-serif;padding:13px 16px;border-radius:10px;border:1px solid rgba(255,255,255,.34);background:linear-gradient(180deg,rgba(255,255,255,.27),rgba(255,255,255,.13));color:#fff;transition:background .15s}
+button:hover,.btn:hover{background:rgba(255,255,255,.3)}
+button:focus-visible,.btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
+button:disabled{opacity:.6;cursor:default}
+.btn.ghost,button.ghost{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.2);font-weight:600}
+.btn.ghost:hover,button.ghost:hover{background:rgba(255,255,255,.12)}
+.btn{display:block;text-align:center;text-decoration:none}
+.banner{margin-bottom:18px;padding:13px 15px;border-radius:12px;font-size:13px;font-weight:600;line-height:1.6}
+.banner.ok{color:#9af0c0;border:1px solid rgba(110,231,168,.35);background:rgba(52,211,153,.09)}
+.banner.err{color:#ff9c9c;border:1px solid rgba(255,120,120,.35);background:rgba(255,90,90,.08)}
+.account{display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:12px;color:#a9a9b2;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,.1)}
+.account b{color:#f4f4f6}
+.account a{color:#dcdce6}
+.divider{display:flex;align-items:center;gap:12px;margin-top:20px;color:#7e7e8a;font-size:11px;letter-spacing:.08em}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.12)}
+.hint{margin-top:12px;font-size:12px;color:#93939e}
+.empty{color:#8f8f9b;font-size:13px}
+.status-card{margin-top:18px}
+.rows{display:grid}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:11px 0;border-top:1px solid rgba(255,255,255,.09);font-size:13px}
+.row:first-child{border-top:none;padding-top:0}
+.row:last-child{padding-bottom:0}
+.row .k{font-family:Consolas,ui-monospace,monospace;color:#d7d7e2;font-size:12px;letter-spacing:.03em;overflow-wrap:anywhere}
+.row .d{color:#8f8f9b;font-size:12px;white-space:nowrap}
+.badge{display:inline-flex;align-items:center;font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid transparent;white-space:nowrap}
+.badge.pending{color:#ffd88a;border-color:rgba(255,200,90,.35);background:rgba(255,190,70,.08)}
+.badge.approved{color:#9af0c0;border-color:rgba(110,231,168,.35);background:rgba(52,211,153,.09)}
+.badge.rejected{color:#ff9c9c;border-color:rgba(255,120,120,.35);background:rgba(255,90,90,.08)}
+.lookup{margin:0 0 16px;padding:0 0 16px;border-bottom:1px solid rgba(255,255,255,.1)}
+.lookup-row{display:flex;gap:10px}
+.lookup-row input{flex:1;min-width:0}
+.lookup-row button{width:auto;margin-top:0;flex:0 0 auto;padding:12px 20px}
+footer{margin-top:34px;text-align:center;font-size:11px;color:#6d6d78;letter-spacing:.08em}
+@media (max-width:820px){.grid{grid-template-columns:1fr}.card{padding:22px}.wrap{padding:24px 16px 42px}.brand{margin-bottom:26px}.row{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}.row .badge{grid-column:2}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="brand"><img class="logo" src="/logo.png" alt="DARKSIDE"><span class="pill">HWID RESET</span></header>
+  <section class="hero">
+    <h1>HWIDリセット申請</h1>
+    <p class="lead">PCを買い替えたときなどに、ライセンスキーのPCロック解除を申請できます。管理者が確認して承認すると、新しいPCでローダーを使えるようになります。</p>
+  </section>
+  <div class="grid">
+    <section class="card">
+      ${d.sent ? '<div class="banner ok" role="status">申請を送信しました。管理者の確認をお待ちください。承認されると、新しいPCでローダーを使えるようになります。</div>' : ""}
+      ${d.error ? `<div class="banner err" role="alert">${escapeHtml(d.error)}</div>` : ""}
+      ${d.user ? discordBlock : anonBlock}
+    </section>
+    <aside class="side">
+      <div class="card flat">
+        <h2>申請の流れ</h2>
+        <ol class="steps">
+          <li><span>1</span>ライセンスキーと理由を入力して申請</li>
+          <li><span>2</span>管理者が内容を確認して承認・却下</li>
+          <li><span>3</span>承認されたら新しいPCでローダーを起動</li>
+        </ol>
+      </div>
+      <div class="card flat">
+        <h2>注意点</h2>
+        <ul class="notes">
+          <li>PCにロックされているキーのみ申請できます。まだロックされていないキーは申請不要でそのまま使えます。</li>
+          <li>承認されると以前のPCのロックが解除され、次にローダーを起動したPCに新しくロックされます。</li>
+          <li>同じキーで再申請できるのは、承認・却下から3日後です。</li>
+          <li>確認待ちの申請があるキーは、結果が出るまで再申請できません。</li>
+          <li>申請が続くと一時的に制限がかかることがあります。</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+  <section class="card status-card" id="status">
+    <h2>申請状況</h2>
+    ${lookupForm}
+    ${statusRows}
+  </section>
+  <footer>DARKSIDE — HWID RESET REQUEST</footer>
+</main>
+<script>
+(function(){
+  var r=document.getElementById('reason'),c=document.getElementById('rcount');
+  if(r&&c){var u=function(){c.textContent=r.value.length+' / '+r.maxLength;};r.addEventListener('input',u);u();}
+  var f=document.getElementById('reset-form');
+  if(f){f.addEventListener('submit',function(){var b=f.querySelector('button[type="submit"]');if(b){b.disabled=true;b.textContent='送信中…';}});}
+})();
+</script>
+</body>
+</html>`;
+}
+__name(resetSiteHtml, "resetSiteHtml");
 async function handleResetPage(req, env, url, ip, ctx) {
-  const missing = /* @__PURE__ */ __name(() => downloadPage("<h1>\u30DA\u30FC\u30B8\u304C\u3042\u308A\u307E\u305B\u3093</h1>", 404), "missing");
-  if (!discordEnabled(env)) return missing();
   if (url.pathname === "/reset/discord") {
-    if (req.method !== "GET") return missing();
+    if (!discordEnabled(env) || req.method !== "GET") return downloadPage("<h1>ページがありません</h1>", 404);
     const start = await startDiscordLogin(env, url, { reset: true });
     return redirectWithCookie(start.location, start.cookie);
   }
-  const title = "<h1>HWID\u30EA\u30BB\u30C3\u30C8\u306E\u7533\u8ACB</h1>";
-  const user = await readSigned(env, "user", getCookie(req, "ds_user"));
-  if (!user) return downloadPage(title + '<p>PC\u3092\u66FF\u3048\u305F\u5834\u5408\u306A\u3069\u306B\u3001\u30AD\u30FC\u306EPC\u30ED\u30C3\u30AF\u306E\u89E3\u9664\u3092\u7533\u8ACB\u3067\u304D\u307E\u3059\u3002</p><a class="btn" href="/reset/discord">Discord\u3067\u30ED\u30B0\u30A4\u30F3</a><p class="note">\u30AD\u30FC\u306E\u6301\u3061\u4E3B\u3092\u78BA\u8A8D\u3059\u308B\u305F\u3081\u3001Discord\u306E\u30E6\u30FC\u30B6\u30FCID\u3068\u30E6\u30FC\u30B6\u30FC\u540D\u3092\u53D6\u5F97\u3057\u3001\u7533\u8ACB\u3068\u3068\u3082\u306B\u8A18\u9332\u3057\u307E\u3059\u3002</p>', req.method === "POST" ? 401 : 200);
+  const useDiscord = discordEnabled(env);
+  const user = useDiscord ? await readSigned(env, "user", getCookie(req, "ds_user")) : null;
   await ensureWatchTables(env);
   let error = null, sent = false, reason = "", key = "";
   if (req.method === "POST") {
@@ -1051,25 +1232,32 @@ async function handleResetPage(req, env, url, ip, ctx) {
       reason = String(f.get("reason") ?? "").replace(/\r\n/g, "\n").trim();
     } catch {
     }
-    error = await requestReset(env, user, key, reason, ip);
+    const retry = await hitRateLimit(env, "reset:ip:" + ip, 15, 6e4);
+    if (retry) error = "申請が続いたため、しばらく待ってからやり直してください";
+    else if (user) error = await requestReset(env, user, key, reason, ip);
+    else error = await requestKeyReset(env, key, reason, ip);
     if (!error) {
       sent = true;
-      ctx.waitUntil(writeLogs(env, [{ type: "reset_request", key, user: user.username, ip, detail: reason }]));
-      ctx.waitUntil(sendWebhook(env, "HWID\u30EA\u30BB\u30C3\u30C8\u306E\u7533\u8ACB", 16753920, [{ name: "\u30AD\u30FC", value: "`" + key + "`" }, { name: "Discord", value: user.username }]));
+      ctx.waitUntil(writeLogs(env, [{ type: "reset_request", key, user: user ? user.username : "キー入力", ip, detail: reason }]));
+      ctx.waitUntil(sendWebhook(env, "HWIDリセットの申請", 16753920, [{ name: "キー", value: "`" + key + "`" }, { name: "Discord", value: user ? user.username : "未ログイン（キー入力）" }, { name: "理由", value: reason.slice(0, 200) }]));
     }
   }
-  const { results: history } = await env.DB.prepare("SELECT key, at, status FROM license_reset_requests WHERE user_id = ? ORDER BY id DESC LIMIT 5").bind(user.id).all();
-  const pending = new Set((await env.DB.prepare("SELECT key FROM license_reset_requests WHERE user_id = ? AND status = 'pending'").bind(user.id).all()).results.map((r) => r.key));
-  const cooling = await coolingKeys(env, user.id);
-  const keys = (await userKeys(env, user.id)).filter((l) => !pending.has(l.key) && !cooling.has(l.key));
-  const account = `<p class="account">Discord: <b>${escapeHtml(user.username)}</b>\uFF08<a href="/reset/discord">\u5909\u66F4</a>\uFF09</p>`;
-  const form = keys.length ? `<form method="post" action="/reset"><label for="key">\u30E9\u30A4\u30BB\u30F3\u30B9\u30AD\u30FC</label>
-<select id="key" name="key">${keys.map((l) => `<option value="${escapeHtml(l.key)}"${l.key === key ? " selected" : ""}>${escapeHtml(l.key)}${l.active ? "" : "\uFF08\u505C\u6B62\u4E2D\uFF09"}</option>`).join("")}</select>
-<label for="reason" style="margin-top:14px">\u7406\u7531</label><textarea id="reason" name="reason" maxlength="${MAX_REASON}" placeholder="\u4F8B: PC\u3092\u8CB7\u3044\u66FF\u3048\u305F\u305F\u3081" required>${sent ? "" : escapeHtml(reason)}</textarea>
-<div class="error" role="alert">${error || ""}</div><button>\u7533\u8ACB\u3059\u308B</button></form>` : `<p class="note">${pending.size || cooling.size ? "\u4ECA\u7533\u8ACB\u3067\u304D\u308B\u30AD\u30FC\u306F\u307B\u304B\u306B\u3042\u308A\u307E\u305B\u3093\u3002" : "\u7533\u8ACB\u3067\u304D\u308B\u30AD\u30FC\u304C\u3042\u308A\u307E\u305B\u3093\u3002\u30AD\u30FC\u3092\u4F7F\u3063\u305FDiscord\u30A2\u30AB\u30A6\u30F3\u30C8\u3067\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u3044\u308B\u304B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u307E\u3060PC\u306B\u30ED\u30C3\u30AF\u3055\u308C\u3066\u3044\u306A\u3044\u30AD\u30FC\u306F\u3001\u7533\u8ACB\u306A\u3057\u3067\u4F7F\u3048\u307E\u3059\u3002"}</p>${error ? '<div class="error" role="alert">' + error + "</div>" : ""}`;
-  const wait = [...cooling].filter(([k]) => !pending.has(k)).map(([k, t]) => `<p class="note">${escapeHtml(k)} \u306F ${fmtJst(t)} \u4EE5\u964D\u306B\u3082\u3046\u4E00\u5EA6\u7533\u8ACB\u3067\u304D\u307E\u3059\u3002</p>`).join("");
-  const list = history.length ? '<div class="history"><b>\u3053\u308C\u307E\u3067\u306E\u7533\u8ACB</b>' + history.map((r) => `<div><span>${escapeHtml(r.key)}</span><span>${RESET_STATUS[r.status]}</span></div>`).join("") + '</div><p class="note">\u627F\u8A8D\u3055\u308C\u305F\u3089\u3001\u65B0\u3057\u3044PC\u3067\u30ED\u30FC\u30C0\u30FC\u3092\u8D77\u52D5\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u305D\u306EPC\u306B\u65B0\u3057\u304F\u30ED\u30C3\u30AF\u3055\u308C\u307E\u3059\u3002</p>' : "";
-  return downloadPage(title + account + (sent ? '<p class="sent" role="status">\u7533\u8ACB\u3092\u9001\u4FE1\u3057\u307E\u3057\u305F\u3002\u7BA1\u7406\u8005\u306E\u78BA\u8A8D\u3092\u304A\u5F85\u3061\u304F\u3060\u3055\u3044\u3002</p>' : "") + form + wait + list, error ? 400 : 200);
+  let history = [], lookupKey = "", keys = [], cooling = /* @__PURE__ */ new Map(), pending = /* @__PURE__ */ new Set();
+  if (user) {
+    const { results: h } = await env.DB.prepare("SELECT key, at, status, decided_at FROM license_reset_requests WHERE user_id = ? ORDER BY id DESC LIMIT 5").bind(user.id).all();
+    history = h;
+    pending = new Set((await env.DB.prepare("SELECT key FROM license_reset_requests WHERE user_id = ? AND status = 'pending'").bind(user.id).all()).results.map((r) => r.key));
+    cooling = await coolingKeys(env, user.id);
+    keys = (await userKeys(env, user.id)).filter((l) => !pending.has(l.key) && !cooling.has(l.key));
+  } else {
+    lookupKey = req.method === "POST" ? key : normKey(url.searchParams.get("key"));
+    if (lookupKey) {
+      const { results: h } = await env.DB.prepare("SELECT key, at, status, decided_at FROM license_reset_requests WHERE key = ? ORDER BY id DESC LIMIT 5").bind(lookupKey).all();
+      history = h;
+    }
+  }
+  const html = resetSiteHtml({ user, discord: useDiscord, keys, cooling, pending, key, reason, error, sent, history, lookupKey });
+  return new Response(html, { status: error ? 400 : 200, headers: { "content-type": "text/html;charset=utf-8", "cache-control": "no-store" } });
 }
 __name(handleResetPage, "handleResetPage");
 async function handleActivate(req, env, ctx) {
